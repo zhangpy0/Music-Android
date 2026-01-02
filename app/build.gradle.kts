@@ -245,6 +245,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil:3.3.0")
     // https://mvnrepository.com/artifact/io.coil-kt.coil3/coil-compose
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    // https://mvnrepository.com/artifact/io.coil-kt.coil3/coil-network-okhttp
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
 
     // datastore
     // Preferences DataStore (SharedPreferences like APIs)
@@ -257,4 +259,13 @@ dependencies {
 
     // Alternatively - without an Android dependency.
     implementation("androidx.datastore:datastore-core:1.2.0")
+
+    // Activity Result API for image picking
+    // https://mvnrepository.com/artifact/androidx.activity/activity-compose
+    implementation("androidx.activity:activity-compose:1.12.2")
+
+    // UCrop for image cropping
+    // https://mvnrepository.com/artifact/com.github.yalantis/ucrop
+    implementation("com.github.yalantis:ucrop:2.2.11")
+
 }

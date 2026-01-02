@@ -1,11 +1,19 @@
 package top.zhangpy.music.data.repository
 
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import top.zhangpy.music.data.api.PlaylistApi
 import top.zhangpy.music.data.model.Playlist
 import top.zhangpy.music.data.model.request.PlaylistAddSongRequest
 import top.zhangpy.music.data.model.response.PlaylistDetailResponse
 import top.zhangpy.music.data.preferences.PreferencesManager
+import java.io.File
+import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -15,7 +23,8 @@ import javax.inject.Singleton
 @Singleton
 class PlaylistRepository @Inject constructor(
     private val playlistApi: PlaylistApi,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    @ApplicationContext private val context: Context
 ) {
     
     private suspend fun getCurrentUserId(): Int {
@@ -56,12 +65,25 @@ class PlaylistRepository @Inject constructor(
     }
     
     /**
-     * Create new playlist
+     * Create new playlist with optional cover image
+     * @param name Playlist name
+     * @param description Optional description
+     * @param coverUri Optional Uri to cropped cover image
      */
-    suspend fun createPlaylist(name: String, description: String? = null): Result<Playlist> {
+    suspend fun createPlaylist(
+        name: String, 
+        description: String? = null,
+        coverUri: Uri? = null
+    ): Result<Playlist> {
         return try {
             val uid = getCurrentUserId()
-            val response = playlistApi.createPlaylist(uid, name, description)
+            
+            // Convert Uri to MultipartBody.Part if provided
+            val coverPart = coverUri?.let { uri ->
+                uriToMultipartPart(uri, "cover")
+            }
+            
+            val response = playlistApi.createPlaylist(uid, name, description, coverPart)
             if (response.isSuccess() && response.data != null) {
                 Result.success(response.data)
             } else {
@@ -70,6 +92,23 @@ class PlaylistRepository @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+    
+    /**
+     * Convert Uri to MultipartBody.Part for file upload
+     */
+    private fun uriToMultipartPart(uri: Uri, partName: String): MultipartBody.Part {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: throw Exception("Cannot open image file")
+        
+        val tempFile = File.createTempFile("upload_", ".jpg", context.cacheDir)
+        FileOutputStream(tempFile).use { outputStream ->
+            inputStream.copyTo(outputStream)
+        }
+        inputStream.close()
+        
+        val requestBody = tempFile.asRequestBody("image/jpeg".toMediaType())
+        return MultipartBody.Part.createFormData(partName, tempFile.name, requestBody)
     }
     
     /**

@@ -1,5 +1,6 @@
 package top.zhangpy.music.ui.playlist
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -87,9 +88,12 @@ class PlaylistViewModel @Inject constructor(
         }
     }
 
-    fun createPlaylist(name: String, description: String?) {
+    /**
+     * Create playlist with optional cover image
+     */
+    fun createPlaylist(name: String, description: String?, coverUri: Uri? = null) {
         viewModelScope.launch {
-            val result = playlistRepository.createPlaylist(name, description)
+            val result = playlistRepository.createPlaylist(name, description, coverUri)
             result.onSuccess {
                 loadPlaylists() // Refresh list
             }

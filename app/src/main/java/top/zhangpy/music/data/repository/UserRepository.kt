@@ -1,11 +1,19 @@
 package top.zhangpy.music.data.repository
 
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import top.zhangpy.music.data.api.UserApi
 import top.zhangpy.music.data.model.User
 import top.zhangpy.music.data.model.request.LoginRequest
 import top.zhangpy.music.data.model.request.RegisterRequest
 import top.zhangpy.music.data.preferences.PreferencesManager
+import java.io.File
+import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,7 +24,8 @@ import javax.inject.Singleton
 @Singleton
 class UserRepository @Inject constructor(
     private val userApi: UserApi,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    @ApplicationContext private val context: Context
 ) {
     
     val isLoggedIn = preferencesManager.isLoggedInFlow
@@ -91,10 +100,45 @@ class UserRepository @Inject constructor(
     }
     
     /**
+     * Upload user avatar
+     * @param avatarUri Uri to the cropped avatar image
+     * @return URL of the uploaded avatar on success
+     */
+    suspend fun uploadAvatar(avatarUri: Uri): Result<String> {
+        return try {
+            val filePart = uriToMultipartPart(avatarUri, "file")
+            val response = userApi.uploadAvatar(filePart)
+            if (response.isSuccess() && response.data != null) {
+                Result.success(response.data)
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * Convert Uri to MultipartBody.Part for file upload
+     */
+    private fun uriToMultipartPart(uri: Uri, partName: String): MultipartBody.Part {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: throw Exception("Cannot open image file")
+        
+        val tempFile = File.createTempFile("upload_", ".jpg", context.cacheDir)
+        FileOutputStream(tempFile).use { outputStream ->
+            inputStream.copyTo(outputStream)
+        }
+        inputStream.close()
+        
+        val requestBody = tempFile.asRequestBody("image/jpeg".toMediaType())
+        return MultipartBody.Part.createFormData(partName, tempFile.name, requestBody)
+    }
+    
+    /**
      * Logout and clear auth data
      */
     suspend fun logout() {
         preferencesManager.clearAuthData()
     }
 }
-

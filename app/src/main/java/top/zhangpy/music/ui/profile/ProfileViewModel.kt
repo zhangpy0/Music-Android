@@ -1,5 +1,6 @@
 package top.zhangpy.music.ui.profile
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,6 +14,7 @@ import javax.inject.Inject
 
 data class ProfileUiState(
     val isLoading: Boolean = false,
+    val isUploading: Boolean = false,
     val user: User? = null,
     val error: String? = null,
     val isLoggedOut: Boolean = false
@@ -53,6 +55,31 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Upload new avatar image
+     */
+    fun uploadAvatar(avatarUri: Uri) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isUploading = true)
+            
+            val result = userRepository.uploadAvatar(avatarUri)
+            
+            result.fold(
+                onSuccess = { _ ->
+                    _uiState.value = _uiState.value.copy(isUploading = false)
+                    // Refresh profile to get updated avatar URL
+                    loadProfile()
+                },
+                onFailure = { exception ->
+                    _uiState.value = _uiState.value.copy(
+                        isUploading = false,
+                        error = exception.message
+                    )
+                }
+            )
+        }
+    }
+
     fun logout() {
         viewModelScope.launch {
             userRepository.logout()
@@ -60,3 +87,4 @@ class ProfileViewModel @Inject constructor(
         }
     }
 }
+
