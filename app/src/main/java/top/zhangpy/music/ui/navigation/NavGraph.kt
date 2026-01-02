@@ -1,0 +1,176 @@
+package top.zhangpy.music.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
+import top.zhangpy.music.ui.auth.LoginScreen
+import top.zhangpy.music.ui.auth.RegisterScreen
+import top.zhangpy.music.ui.components.BottomNavBar
+import top.zhangpy.music.ui.components.MiniPlayerBar
+import top.zhangpy.music.ui.home.HomeScreen
+import top.zhangpy.music.ui.player.PlayerScreen
+import top.zhangpy.music.ui.player.PlayerViewModel
+import top.zhangpy.music.ui.playlist.MyPlaylistsScreen
+import top.zhangpy.music.ui.playlist.PlaylistDetailScreen
+import top.zhangpy.music.ui.profile.ProfileScreen
+import top.zhangpy.music.ui.search.SearchScreen
+
+@Composable
+fun MusicNavGraph(
+    navController: NavHostController,
+    startDestination: String,
+    playerViewModel: PlayerViewModel = hiltViewModel()
+) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    
+    // Screens that should show bottom navigation
+    val showBottomNav = currentRoute in listOf(
+        Screen.Home.route,
+        Screen.Search.route,
+        Screen.MyPlaylists.route,
+        Screen.Profile.route
+    )
+    
+    // Screens that should show mini player
+    val showMiniPlayer = showBottomNav && currentRoute != Screen.Player.route
+    
+    val currentMusic by playerViewModel.currentMusic.collectAsState()
+    val isPlaying by playerViewModel.isPlaying.collectAsState()
+    
+    Scaffold(
+        bottomBar = {
+            if (showBottomNav) {
+                BottomNavBar(
+                    currentRoute = currentRoute,
+                    onNavigate = { route ->
+                        navController.navigate(route) {
+                            popUpTo(Screen.Home.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
+            }
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            NavHost(
+                navController = navController,
+                startDestination = startDestination
+            ) {
+                // Auth screens
+                composable(Screen.Login.route) {
+                    LoginScreen(
+                        onLoginSuccess = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Login.route) { inclusive = true }
+                            }
+                        },
+                        onNavigateToRegister = {
+                            navController.navigate(Screen.Register.route)
+                        }
+                    )
+                }
+                
+                composable(Screen.Register.route) {
+                    RegisterScreen(
+                        onRegisterSuccess = {
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(Screen.Register.route) { inclusive = true }
+                            }
+                        },
+                        onNavigateToLogin = { navController.popBackStack() }
+                    )
+                }
+                
+                // Main screens
+                composable(Screen.Home.route) {
+                    HomeScreen(
+                        onMusicClick = { music ->
+                            playerViewModel.playMusic(music)
+                            navController.navigate(Screen.Player.route)
+                        }
+                    )
+                }
+                
+                composable(Screen.Search.route) {
+                    SearchScreen(
+                        onMusicClick = { music ->
+                            playerViewModel.playMusic(music)
+                            navController.navigate(Screen.Player.route)
+                        }
+                    )
+                }
+                
+                composable(Screen.MyPlaylists.route) {
+                    MyPlaylistsScreen(
+                        onPlaylistClick = { pid ->
+                            navController.navigate(Screen.PlaylistDetail.createRoute(pid))
+                        }
+                    )
+                }
+                
+                composable(Screen.Profile.route) {
+                    ProfileScreen(
+                        onLogout = {
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+                
+                // Detail screens
+                composable(
+                    route = Screen.PlaylistDetail.route,
+                    arguments = listOf(navArgument("pid") { type = NavType.IntType })
+                ) { backStackEntry ->
+                    val pid = backStackEntry.arguments?.getInt("pid") ?: return@composable
+                    PlaylistDetailScreen(
+                        pid = pid,
+                        onMusicClick = { music ->
+                            playerViewModel.playMusic(music)
+                            navController.navigate(Screen.Player.route)
+                        },
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                
+                composable(Screen.Player.route) {
+                    PlayerScreen(
+                        viewModel = playerViewModel,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+            }
+            
+            // Mini player overlay
+            if (showMiniPlayer && currentMusic != null) {
+                MiniPlayerBar(
+                    music = currentMusic!!,
+                    isPlaying = isPlaying,
+                    onPlayPauseClick = { playerViewModel.togglePlayPause() },
+                    onClick = { navController.navigate(Screen.Player.route) },
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                )
+            }
+        }
+    }
+}
