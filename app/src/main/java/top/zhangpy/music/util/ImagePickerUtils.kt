@@ -103,7 +103,7 @@ fun rememberImagePickerWithCrop(
             pendingSourceUri = uri
             pendingDestinationUri = ImagePickerUtils.createTempImageUri(context)
 
-            val cropIntent = UCrop.of(uri, pendingDestinationUri!!)
+            val cropIntent = UCrop.of(uri, pendingDestinationUri)
                 .withOptions(ImagePickerUtils.buildCropOptions(isCircleOverlay))
                 .getIntent(context)
 

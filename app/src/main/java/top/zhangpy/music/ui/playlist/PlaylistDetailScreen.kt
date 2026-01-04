@@ -174,7 +174,7 @@ private fun PlaylistHeader(
                 if (!playlist?.description.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = playlist?.description ?: "",
+                        text = playlist.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,

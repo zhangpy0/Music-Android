@@ -1,6 +1,8 @@
 package top.zhangpy.music.ui.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlaylistPlay
@@ -37,8 +39,8 @@ val bottomNavItems = listOf(
     BottomNavItem(
         route = Screen.MyPlaylists.route,
         label = "歌单",
-        selectedIcon = Icons.Filled.PlaylistPlay,
-        unselectedIcon = Icons.Outlined.PlaylistPlay
+        selectedIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
+        unselectedIcon = Icons.AutoMirrored.Outlined.PlaylistPlay
     ),
     BottomNavItem(
         route = Screen.Profile.route,
