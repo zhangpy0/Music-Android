@@ -1,16 +1,22 @@
 package top.zhangpy.music.player
 
+import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import dagger.hilt.android.AndroidEntryPoint
+import top.zhangpy.music.MainActivity
 
 /**
  * Foreground service for music playback using Media3
- * This provides background playback and media notification
+ * Encapsulates ExoPlayer and MediaSession
  */
 @AndroidEntryPoint
 class MusicPlayerService : MediaSessionService() {
@@ -18,26 +24,39 @@ class MusicPlayerService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         
-        // Create ExoPlayer
-        player = ExoPlayer.Builder(this).build()
-        
-        // Create MediaSession
-        mediaSession = MediaSession.Builder(this, player!!).build()
+        // 1. Initialize ExoPlayer
+        val audioAttributes = AudioAttributes.Builder()
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .setUsage(C.USAGE_MEDIA)
+            .build()
+
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, true) // Handle audio focus
+            .setHandleAudioBecomingNoisy(true) // Handle headphone disconnect
+            .build()
+
+        // 2. Initialize MediaSession
+        val sessionActivityPendingIntent = packageManager?.getLaunchIntentForPackage(packageName)?.let { sessionIntent ->
+            PendingIntent.getActivity(
+                this,
+                0,
+                sessionIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        }
+
+        mediaSession = MediaSession.Builder(this, player!!)
+            .setSessionActivity(sessionActivityPendingIntent!!)
+            .setCallback(MediaSessionCallback())
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
-    }
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player ?: return
-        
-        if (!player.playWhenReady || player.mediaItemCount == 0) {
-            stopSelf()
-        }
     }
 
     override fun onDestroy() {
@@ -50,20 +69,29 @@ class MusicPlayerService : MediaSessionService() {
         super.onDestroy()
     }
 
-    // Helper methods for playback control
-    fun playFromUrl(url: String) {
-        player?.let {
-            val mediaItem = MediaItem.fromUri(url)
-            it.setMediaItem(mediaItem)
-            it.prepare()
-            it.play()
+    /**
+     * Custom Callback to handle specific session commands if needed.
+     * Most standard commands (play, pause, seek) are handled automatically by ExoPlayer connector.
+     */
+    private inner class MediaSessionCallback : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
+            return super.onConnect(session, controller)
         }
+        
+        // Add custom command handling here if needed (e.g. specialized queue manipulation)
     }
 
-    fun addToQueue(url: String) {
+    // Explicitly add items to the player directly. 
+    // The Controller can also do this, but sometimes the Service does it based on internal logic.
+    @OptIn(UnstableApi::class) 
+    fun setPlaylist(mediaItems: List<MediaItem>, initialIndex: Int = 0, initialPositionMs: Long = 0) {
         player?.let {
-            val mediaItem = MediaItem.fromUri(url)
-            it.addMediaItem(mediaItem)
+            it.setMediaItems(mediaItems, initialIndex, initialPositionMs)
+            it.prepare()
+            it.play()
         }
     }
 }

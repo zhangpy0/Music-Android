@@ -2,9 +2,13 @@ package top.zhangpy.music.ui.player
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -17,12 +21,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import top.zhangpy.music.ui.theme.PlayerBackground
+import top.zhangpy.music.util.LyricLine
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +40,11 @@ fun PlayerScreen(
     val isPlaying by viewModel.isPlaying.collectAsState()
     val currentPosition by viewModel.currentPosition.collectAsState()
     val duration by viewModel.duration.collectAsState()
-
+    
+    // Lyrics
+    val lyrics by viewModel.lyrics.collectAsState()
+    val currentLyricLine by viewModel.currentLyricLine.collectAsState()
+    
     // Rotation animation for vinyl disc
     val infiniteTransition = rememberInfiniteTransition(label = "vinyl_rotation")
     val rotation by infiniteTransition.animateFloat(
@@ -54,6 +64,9 @@ fun PlayerScreen(
             currentRotation = rotation
         }
     }
+    
+    // View Mode: Cover or Lyrics
+    var showLyrics by remember { mutableStateOf(false) }
 
     val music = currentMusic
 
@@ -95,46 +108,62 @@ fun PlayerScreen(
             )
 
             if (music != null) {
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                // Vinyl disc / Album cover
                 Box(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .padding(48.dp),
+                        .clickable { showLyrics = !showLyrics },
                     contentAlignment = Alignment.Center
                 ) {
-                    // Outer disc
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(Color(0xFF1A1A1A))
-                            .rotate(currentRotation),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // Album cover in center
-                        AsyncImage(
-                            model = viewModel.getCoverUrl(music),
-                            contentDescription = "Album Cover",
-                            modifier = Modifier
-                                .fillMaxSize(0.7f)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
+                    if (showLyrics) {
+                        LyricView(
+                            lyrics = lyrics,
+                            currentLyricLine = currentLyricLine,
+                            onSeek = { viewModel.seekTo(it) }
                         )
+                    } else {
+                        // Vinyl disc / Album cover
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .padding(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // Outer disc
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1A1A1A))
+                                    .rotate(currentRotation),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // Album cover in center
+                                AsyncImage(
+                                    model = viewModel.getCoverUrl(music),
+                                    contentDescription = "Album Cover",
+                                    modifier = Modifier
+                                        .fillMaxSize(0.7f)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                            
+                            // Center hole
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(PlayerBackground)
+                            )
+                        }
                     }
-                    
-                    // Center hole
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(PlayerBackground)
-                    )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Song info
                 Column(
@@ -161,7 +190,7 @@ fun PlayerScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 // Progress bar
                 Column(
@@ -173,6 +202,7 @@ fun PlayerScreen(
                     var isDragging by remember { mutableStateOf(false) }
                     
                     val displayPosition = if (isDragging) sliderPosition else currentPosition.toFloat()
+                    val totalDuration = duration.coerceAtLeast(0L).toFloat()
                     
                     Slider(
                         value = displayPosition,
@@ -184,10 +214,11 @@ fun PlayerScreen(
                             viewModel.seekTo(sliderPosition.toLong())
                             isDragging = false
                         },
-                        valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                        valueRange = 0f..totalDuration.coerceAtLeast(1f),
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = Color.White.copy(alpha = 0.3f)
                         )
                     )
                     
@@ -214,7 +245,8 @@ fun PlayerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = 32.dp)
+                        .padding(bottom = 32.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -250,8 +282,52 @@ fun PlayerScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
 
-                Spacer(modifier = Modifier.height(48.dp))
+@Composable
+fun LyricView(
+    lyrics: List<LyricLine>,
+    currentLyricLine: LyricLine?,
+    onSeek: (Long) -> Unit
+) {
+    val listState = rememberLazyListState()
+    
+    // Auto-scroll to current lyric
+    LaunchedEffect(currentLyricLine) {
+        currentLyricLine?.let { line ->
+            val index = lyrics.indexOf(line)
+            if (index >= 0) {
+                listState.animateScrollToItem(index.coerceAtLeast(0), scrollOffset = -200) // -200 to center roughly
+            }
+        }
+    }
+
+    if (lyrics.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = "暂无歌词", color = Color.White.copy(alpha = 0.5f))
+        }
+    } else {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 150.dp), // Padding to allow center focus
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items(lyrics) { line ->
+                val isCurrent = line == currentLyricLine
+                Text(
+                    text = line.text,
+                    modifier = Modifier
+                        .padding(vertical = 8.dp, horizontal = 16.dp)
+                        .clickable { onSeek(line.time) },
+                    style = if (isCurrent) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                    color = if (isCurrent) Color.White else Color.White.copy(alpha = 0.5f),
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
