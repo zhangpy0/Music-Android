@@ -270,6 +270,39 @@ class PlayerViewModel @Inject constructor(
     }
 
     /**
+     * Add song to the end of the queue
+     * Returns true if added, false if already exists
+     */
+    fun addToQueue(music: Music): Boolean {
+        val player = controller ?: return false
+        
+        // Check if exists in current queue (Room)
+        // Since playQueue is a flow, we can check the current value if we collected it,
+        // or query DAO. Querying DAO is safer for single source of truth, but we need synchronous result?
+        // Actually we can check player or local list.
+        // Let's use player to check existence for consistency with playback logic
+        for (i in 0 until player.mediaItemCount) {
+             val itemMid = player.getMediaItemAt(i).mediaMetadata.extras?.getInt("mid")
+             if (itemMid == music.mid) {
+                 return false // Already exists
+             }
+        }
+        
+        viewModelScope.launch {
+            // Get max sort order
+            val maxOrder = playQueueDao.getMaxSortOrder() ?: -1
+            val newItem = music.toPlayQueueEntity(sortOrder = maxOrder + 1)
+            
+            // Add to DB
+            playQueueDao.insert(newItem)
+            
+            // Add to Player
+            player.addMediaItem(music.toMediaItem())
+        }
+        return true
+    }
+
+    /**
      * Replace the entire playlist
      */
     fun replacePlaylist(playlist: List<Music>) {

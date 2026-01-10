@@ -21,11 +21,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 
 import top.zhangpy.music.data.model.Music
+import top.zhangpy.music.ui.components.AddToPlaylistDialog
 import top.zhangpy.music.ui.components.ErrorView
 import top.zhangpy.music.ui.components.LoadingView
 import top.zhangpy.music.ui.components.MusicCard
+import top.zhangpy.music.ui.components.SongOptionsDialog
 import top.zhangpy.music.util.Constants
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,14 +37,23 @@ fun PlaylistDetailScreen(
     pid: Int,
     onMusicClick: (Music) -> Unit,
     onPlayAll: (List<Music>) -> Unit,
+    onAddToQueue: (Music) -> Unit,
     onBackClick: () -> Unit,
     viewModel: PlaylistViewModel = hiltViewModel()
 ) {
     val detailState by viewModel.detailState.collectAsState()
     
-    // Dialog states for song deletion
-    var musicToDelete by remember { mutableStateOf<Music?>(null) }
+    val playlistUiState by viewModel.uiState.collectAsState()
+    
+    // Dialog states
+    var selectedMusic by remember { mutableStateOf<Music?>(null) }
+    var showSongOptionsDialog by remember { mutableStateOf(false) }
+    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    
+    // Snackbar
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     // Load playlist detail
     LaunchedEffect(pid) {
@@ -61,7 +73,8 @@ fun PlaylistDetailScreen(
                     containerColor = Color.Transparent
                 )
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         when {
             detailState.isLoading -> {
@@ -100,8 +113,8 @@ fun PlaylistDetailScreen(
                             music = music,
                             onClick = { onMusicClick(music) },
                             onLongClick = {
-                                musicToDelete = music
-                                showDeleteDialog = true
+                                selectedMusic = music
+                                showSongOptionsDialog = true
                             }
                         )
                         HorizontalDivider(
@@ -114,21 +127,65 @@ fun PlaylistDetailScreen(
         }
     }
     
+    // Song options dialog
+    if (showSongOptionsDialog && selectedMusic != null) {
+        SongOptionsDialog(
+            music = selectedMusic!!,
+            onDismiss = { showSongOptionsDialog = false },
+            onAddToPlaylist = {
+                showSongOptionsDialog = false
+                viewModel.loadPlaylists()
+                showAddToPlaylistDialog = true
+            },
+            onAddToQueue = {
+                showSongOptionsDialog = false
+                onAddToQueue(selectedMusic!!)
+            },
+            onRemoveFromPlaylist = {
+                showSongOptionsDialog = false
+                showDeleteDialog = true
+            }
+        )
+    }
+
+    // Add to playlist dialog
+    if (showAddToPlaylistDialog && selectedMusic != null) {
+        AddToPlaylistDialog(
+            music = selectedMusic!!,
+            playlists = playlistUiState.playlists,
+            isLoading = playlistUiState.isLoading,
+            onDismiss = {
+                showAddToPlaylistDialog = false
+                selectedMusic = null
+            },
+            onPlaylistSelected = { playlist ->
+                viewModel.addSongToPlaylist(
+                    pid = playlist.pid,
+                    mid = selectedMusic!!.mid
+                ) { success, message ->
+                    scope.launch { snackbarHostState.showSnackbar(message) }
+                }
+                showAddToPlaylistDialog = false
+                selectedMusic = null
+            }
+        )
+    }
+
     // Delete song confirmation dialog
-    if (showDeleteDialog && musicToDelete != null) {
+    if (showDeleteDialog && selectedMusic != null) {
         AlertDialog(
             onDismissRequest = {
                 showDeleteDialog = false
-                musicToDelete = null
+                selectedMusic = null
             },
             title = { Text("移除歌曲") },
-            text = { Text("确定要从歌单中移除 \"${musicToDelete!!.title}\" 吗？") },
+            text = { Text("确定要从歌单中移除 \"${selectedMusic!!.title}\" 吗？") },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.removeSongFromPlaylist(pid, musicToDelete!!.mid)
+                        viewModel.removeSongFromPlaylist(pid, selectedMusic!!.mid)
                         showDeleteDialog = false
-                        musicToDelete = null
+                        selectedMusic = null
                     },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -140,7 +197,7 @@ fun PlaylistDetailScreen(
             dismissButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
-                    musicToDelete = null
+                    selectedMusic = null
                 }) {
                     Text("取消")
                 }

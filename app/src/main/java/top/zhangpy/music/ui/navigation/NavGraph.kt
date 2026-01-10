@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,6 +61,15 @@ fun MusicNavGraph(
     val playMode by playerViewModel.playMode.collectAsState()
     
     var showQueueDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val addToQueue: (Music) -> Unit = { music ->
+        if (playerViewModel.addToQueue(music)) {
+            Toast.makeText(context, "已添加到播放队列", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "歌曲已在播放队列中", Toast.LENGTH_SHORT).show()
+        }
+    }
     
     Scaffold(
         bottomBar = {
@@ -120,7 +131,8 @@ fun MusicNavGraph(
                         onMusicClick = { music ->
                             playerViewModel.insertAndPlay(music)
                             navController.navigate(Screen.Player.route)
-                        }
+                        },
+                        onAddToQueue = addToQueue
                     )
                 }
                 
@@ -129,7 +141,8 @@ fun MusicNavGraph(
                         onMusicClick = { music ->
                             playerViewModel.insertAndPlay(music)
                             navController.navigate(Screen.Player.route)
-                        }
+                        },
+                        onAddToQueue = addToQueue
                     )
                 }
                 
@@ -167,6 +180,7 @@ fun MusicNavGraph(
                             playerViewModel.replacePlaylist(songs)
                             navController.navigate(Screen.Player.route)
                         },
+                        onAddToQueue = addToQueue,
                         onBackClick = { navController.popBackStack() }
                     )
                 }

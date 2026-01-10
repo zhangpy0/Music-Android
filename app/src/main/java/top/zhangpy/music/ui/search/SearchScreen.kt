@@ -29,6 +29,7 @@ import top.zhangpy.music.ui.playlist.PlaylistViewModel
 @Composable
 fun SearchScreen(
     onMusicClick: (Music) -> Unit,
+    onAddToQueue: (Music) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
     playlistViewModel: PlaylistViewModel = hiltViewModel()
 ) {
@@ -194,6 +195,10 @@ fun SearchScreen(
                 showSongOptionsDialog = false
                 playlistViewModel.loadPlaylists()
                 showAddToPlaylistDialog = true
+            },
+            onAddToQueue = {
+                showSongOptionsDialog = false
+                onAddToQueue(selectedMusic!!)
             }
         )
     }

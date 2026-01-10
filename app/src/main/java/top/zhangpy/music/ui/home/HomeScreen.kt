@@ -25,6 +25,7 @@ import top.zhangpy.music.ui.playlist.PlaylistViewModel
 @Composable
 fun HomeScreen(
     onMusicClick: (Music) -> Unit,
+    onAddToQueue: (Music) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     playlistViewModel: PlaylistViewModel = hiltViewModel()
 ) {
@@ -143,6 +144,10 @@ fun HomeScreen(
                 // Load playlists and show dialog
                 playlistViewModel.loadPlaylists()
                 showAddToPlaylistDialog = true
+            },
+            onAddToQueue = {
+                showSongOptionsDialog = false
+                onAddToQueue(selectedMusic!!)
             }
         )
     }
