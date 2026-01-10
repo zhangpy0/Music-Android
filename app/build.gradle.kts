@@ -302,6 +302,7 @@ dependencies {
     implementation(libs.coil.network)
     implementation(libs.datastore.prefs)
     implementation(libs.ucrop)
+    implementation(libs.juniversalchardet)
 
     // 测试
     testImplementation(libs.junit)
