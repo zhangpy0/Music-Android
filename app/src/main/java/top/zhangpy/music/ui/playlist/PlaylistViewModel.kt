@@ -117,4 +117,22 @@ class PlaylistViewModel @Inject constructor(
             }
         }
     }
+
+    /**
+     * Add song to playlist
+     * @return Result indicating success or failure with message
+     */
+    fun addSongToPlaylist(pid: Int, mid: Int, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val result = playlistRepository.addSongToPlaylist(pid, mid)
+            result.fold(
+                onSuccess = {
+                    onResult(true, "已添加到歌单")
+                },
+                onFailure = { exception ->
+                    onResult(false, exception.message ?: "添加失败")
+                }
+            )
+        }
+    }
 }

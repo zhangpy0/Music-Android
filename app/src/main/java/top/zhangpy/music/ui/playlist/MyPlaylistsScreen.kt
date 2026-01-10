@@ -1,8 +1,10 @@
 package top.zhangpy.music.ui.playlist
 
 import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -40,6 +42,8 @@ fun MyPlaylistsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
+    var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -89,7 +93,11 @@ fun MyPlaylistsScreen(
                     ) { playlist ->
                         PlaylistGridItem(
                             playlist = playlist,
-                            onClick = { onPlaylistClick(playlist.pid) }
+                            onClick = { onPlaylistClick(playlist.pid) },
+                            onLongClick = {
+                                playlistToDelete = playlist
+                                showDeleteDialog = true
+                            }
                         )
                     }
                 }
@@ -107,18 +115,57 @@ fun MyPlaylistsScreen(
             }
         )
     }
+    
+    // Delete playlist confirmation dialog
+    if (showDeleteDialog && playlistToDelete != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteDialog = false
+                playlistToDelete = null
+            },
+            title = { Text("删除歌单") },
+            text = { Text("确定要删除歌单 \"${playlistToDelete!!.name}\" 吗？") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deletePlaylist(playlistToDelete!!.pid)
+                        showDeleteDialog = false
+                        playlistToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("删除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    playlistToDelete = null
+                }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistGridItem(
     playlist: Playlist,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column {

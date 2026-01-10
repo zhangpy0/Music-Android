@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -71,9 +73,13 @@ fun MusicNavGraph(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // Calculate extra bottom padding for mini player
+            val miniPlayerHeight: Dp = if (showMiniPlayer && currentMusic != null) 64.dp else 0.dp
+            
             NavHost(
                 navController = navController,
-                startDestination = startDestination
+                startDestination = startDestination,
+                modifier = Modifier.padding(bottom = miniPlayerHeight)
             ) {
                 // Auth screens
                 composable(Screen.Login.route) {

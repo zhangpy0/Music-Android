@@ -37,6 +37,10 @@ fun PlaylistDetailScreen(
     viewModel: PlaylistViewModel = hiltViewModel()
 ) {
     val detailState by viewModel.detailState.collectAsState()
+    
+    // Dialog states for song deletion
+    var musicToDelete by remember { mutableStateOf<Music?>(null) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     // Load playlist detail
     LaunchedEffect(pid) {
@@ -93,7 +97,11 @@ fun PlaylistDetailScreen(
                     ) { music ->
                         MusicCard(
                             music = music,
-                            onClick = { onMusicClick(music) }
+                            onClick = { onMusicClick(music) },
+                            onLongClick = {
+                                musicToDelete = music
+                                showDeleteDialog = true
+                            }
                         )
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 88.dp),
@@ -103,6 +111,40 @@ fun PlaylistDetailScreen(
                 }
             }
         }
+    }
+    
+    // Delete song confirmation dialog
+    if (showDeleteDialog && musicToDelete != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteDialog = false
+                musicToDelete = null
+            },
+            title = { Text("移除歌曲") },
+            text = { Text("确定要从歌单中移除 \"${musicToDelete!!.title}\" 吗？") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeSongFromPlaylist(pid, musicToDelete!!.mid)
+                        showDeleteDialog = false
+                        musicToDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("移除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    musicToDelete = null
+                }) {
+                    Text("取消")
+                }
+            }
+        )
     }
 }
 

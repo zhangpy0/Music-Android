@@ -1,7 +1,8 @@
 package top.zhangpy.music.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,17 +23,22 @@ import top.zhangpy.music.util.Constants
 /**
  * Music card for displaying a song in a list
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MusicCard(
     music: Music,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         color = MaterialTheme.colorScheme.surface
     ) {
         Row(

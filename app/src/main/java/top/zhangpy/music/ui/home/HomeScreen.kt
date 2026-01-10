@@ -7,23 +7,39 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.launch
 import top.zhangpy.music.data.model.Music
+import top.zhangpy.music.ui.components.AddToPlaylistDialog
 import top.zhangpy.music.ui.components.EmptyView
 import top.zhangpy.music.ui.components.ErrorView
 import top.zhangpy.music.ui.components.LoadingView
 import top.zhangpy.music.ui.components.MusicCard
+import top.zhangpy.music.ui.components.SongOptionsDialog
+import top.zhangpy.music.ui.playlist.PlaylistViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onMusicClick: (Music) -> Unit,
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: HomeViewModel = hiltViewModel(),
+    playlistViewModel: PlaylistViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val playlistUiState by playlistViewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
+    
+    // Dialog states
+    var selectedMusic by remember { mutableStateOf<Music?>(null) }
+    var showSongOptionsDialog by remember { mutableStateOf(false) }
+    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
+    
+    // Snackbar
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     
     // Load more when reaching end
     val shouldLoadMore = remember {
@@ -44,7 +60,8 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("发现音乐") }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
@@ -80,7 +97,11 @@ fun HomeScreen(
                         ) { music ->
                             MusicCard(
                                 music = music,
-                                onClick = { onMusicClick(music) }
+                                onClick = { onMusicClick(music) },
+                                onLongClick = {
+                                    selectedMusic = music
+                                    showSongOptionsDialog = true
+                                }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 88.dp),
@@ -95,7 +116,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(16.dp),
-                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(24.dp),
@@ -108,5 +129,46 @@ fun HomeScreen(
                 }
             }
         }
+    }
+    
+    // Song options dialog
+    if (showSongOptionsDialog && selectedMusic != null) {
+        SongOptionsDialog(
+            music = selectedMusic!!,
+            onDismiss = {
+                showSongOptionsDialog = false
+            },
+            onAddToPlaylist = {
+                showSongOptionsDialog = false
+                // Load playlists and show dialog
+                playlistViewModel.loadPlaylists()
+                showAddToPlaylistDialog = true
+            }
+        )
+    }
+    
+    // Add to playlist dialog
+    if (showAddToPlaylistDialog && selectedMusic != null) {
+        AddToPlaylistDialog(
+            music = selectedMusic!!,
+            playlists = playlistUiState.playlists,
+            isLoading = playlistUiState.isLoading,
+            onDismiss = {
+                showAddToPlaylistDialog = false
+                selectedMusic = null
+            },
+            onPlaylistSelected = { playlist ->
+                playlistViewModel.addSongToPlaylist(
+                    pid = playlist.pid,
+                    mid = selectedMusic!!.mid
+                ) { success, message ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(message)
+                    }
+                }
+                showAddToPlaylistDialog = false
+                selectedMusic = null
+            }
+        )
     }
 }

@@ -14,27 +14,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.launch
 
 import top.zhangpy.music.data.model.Music
+import top.zhangpy.music.ui.components.AddToPlaylistDialog
 import top.zhangpy.music.ui.components.EmptyView
 import top.zhangpy.music.ui.components.ErrorView
 import top.zhangpy.music.ui.components.LoadingView
 import top.zhangpy.music.ui.components.MusicCard
+import top.zhangpy.music.ui.components.SongOptionsDialog
+import top.zhangpy.music.ui.playlist.PlaylistViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     onMusicClick: (Music) -> Unit,
-    viewModel: SearchViewModel = hiltViewModel()
+    viewModel: SearchViewModel = hiltViewModel(),
+    playlistViewModel: PlaylistViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val playlistUiState by playlistViewModel.uiState.collectAsState()
+    
+    // Dialog states
+    var selectedMusic by remember { mutableStateOf<Music?>(null) }
+    var showSongOptionsDialog by remember { mutableStateOf(false) }
+    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
+    
+    // Snackbar
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("搜索") }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -89,7 +105,11 @@ fun SearchScreen(
                         ) { music ->
                             MusicCard(
                                 music = music,
-                                onClick = { onMusicClick(music) }
+                                onClick = { onMusicClick(music) },
+                                onLongClick = {
+                                    selectedMusic = music
+                                    showSongOptionsDialog = true
+                                }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 88.dp),
@@ -161,5 +181,45 @@ fun SearchScreen(
                 }
             }
         }
+    }
+    
+    // Song options dialog
+    if (showSongOptionsDialog && selectedMusic != null) {
+        SongOptionsDialog(
+            music = selectedMusic!!,
+            onDismiss = {
+                showSongOptionsDialog = false
+            },
+            onAddToPlaylist = {
+                showSongOptionsDialog = false
+                playlistViewModel.loadPlaylists()
+                showAddToPlaylistDialog = true
+            }
+        )
+    }
+    
+    // Add to playlist dialog
+    if (showAddToPlaylistDialog && selectedMusic != null) {
+        AddToPlaylistDialog(
+            music = selectedMusic!!,
+            playlists = playlistUiState.playlists,
+            isLoading = playlistUiState.isLoading,
+            onDismiss = {
+                showAddToPlaylistDialog = false
+                selectedMusic = null
+            },
+            onPlaylistSelected = { playlist ->
+                playlistViewModel.addSongToPlaylist(
+                    pid = playlist.pid,
+                    mid = selectedMusic!!.mid
+                ) { success, message ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(message)
+                    }
+                }
+                showAddToPlaylistDialog = false
+                selectedMusic = null
+            }
+        )
     }
 }
