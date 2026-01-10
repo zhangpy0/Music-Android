@@ -33,6 +33,7 @@ import top.zhangpy.music.util.Constants
 fun PlaylistDetailScreen(
     pid: Int,
     onMusicClick: (Music) -> Unit,
+    onPlayAll: (List<Music>) -> Unit,
     onBackClick: () -> Unit,
     viewModel: PlaylistViewModel = hiltViewModel()
 ) {
@@ -85,7 +86,7 @@ fun PlaylistDetailScreen(
                             playlist = detailState.playlist,
                             songCount = detailState.songs.size,
                             onPlayAll = {
-                                detailState.songs.firstOrNull()?.let { onMusicClick(it) }
+                                onPlayAll(detailState.songs)
                             }
                         )
                     }

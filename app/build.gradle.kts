@@ -303,6 +303,7 @@ dependencies {
     implementation(libs.datastore.prefs)
     implementation(libs.ucrop)
     implementation(libs.juniversalchardet)
+    implementation(libs.reorderable)
 
     // 测试
     testImplementation(libs.junit)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ fun MiniPlayerBar(
     music: Music,
     isPlaying: Boolean,
     onPlayPauseClick: () -> Unit,
+    onPlayQueueClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -82,6 +84,16 @@ fun MiniPlayerBar(
                     modifier = Modifier.size(32.dp)
                 )
             }
+            
+            // Play queue button
+            IconButton(onClick = onPlayQueueClick) {
+                Icon(
+                    imageVector = Icons.Default.QueueMusic,
+                    contentDescription = "播放列表",
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
     }
 }
+

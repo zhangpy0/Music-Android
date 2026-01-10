@@ -14,12 +14,17 @@ import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.zhangpy.music.data.local.dao.PlayQueueDao
+import top.zhangpy.music.data.local.entity.PlayQueueEntity
 import top.zhangpy.music.data.model.Music
+import top.zhangpy.music.data.model.PlayMode
+import top.zhangpy.music.data.preferences.PreferencesManager
 import top.zhangpy.music.player.LyricManager
 import top.zhangpy.music.player.MusicPlayerService
 import top.zhangpy.music.util.Constants
@@ -30,7 +35,8 @@ import javax.inject.Inject
 class PlayerViewModel @Inject constructor(
     private val application: Application,
     private val playQueueDao: PlayQueueDao,
-    private val lyricManager: LyricManager
+    private val lyricManager: LyricManager,
+    private val preferencesManager: PreferencesManager
 ) : ViewModel() {
 
     // --- MediaController & Player State ---
@@ -38,8 +44,16 @@ class PlayerViewModel @Inject constructor(
     private val controller: MediaController?
         get() = if (controllerFuture?.isDone == true) controllerFuture?.get() else null
 
-    private val _playerState = MutableStateFlow<PlayerState>(PlayerState())
+    private val _playerState = MutableStateFlow(PlayerState())
     val playerState: StateFlow<PlayerState> = _playerState.asStateFlow()
+
+    // --- Play Mode ---
+    private val _playMode = MutableStateFlow(PlayMode.SEQUENCE)
+    val playMode: StateFlow<PlayMode> = _playMode.asStateFlow()
+
+    // --- Playlist Queue ---
+    val playQueue: StateFlow<List<PlayQueueEntity>> = playQueueDao.getPlayQueue()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // --- Lyrics ---
     val lyrics: StateFlow<List<LyricLine>> = lyricManager.lyrics
@@ -57,7 +71,7 @@ class PlayerViewModel @Inject constructor(
     val duration: StateFlow<Long>
         get() = _playerState.mapState { it.duration }
     
-    // Helper to map state for simplified access if needed
+    // Helper to map state for simplified access
     private fun <T> StateFlow<PlayerState>.mapState(transform: (PlayerState) -> T): StateFlow<T> {
         val result = MutableStateFlow(transform(this.value))
         viewModelScope.launch {
@@ -70,6 +84,7 @@ class PlayerViewModel @Inject constructor(
 
     init {
         initializeController()
+        loadPlayMode()
         startPositionUpdater()
     }
 
@@ -81,6 +96,27 @@ class PlayerViewModel @Inject constructor(
         controllerFuture = MediaController.Builder(application, sessionToken).buildAsync()
         controllerFuture?.addListener({
             val player = controller ?: return@addListener
+            
+            // Sync initial state from Dao to Player if Player is empty
+            viewModelScope.launch {
+                if (player.mediaItemCount == 0) {
+                    val savedQueue = playQueueDao.getPlayQueueList()
+                    if (savedQueue.isNotEmpty()) {
+                        setPlayerQueue(player, savedQueue)
+                        // Restore current playing item
+                        val current = playQueueDao.getCurrentPlaying()
+                        if (current != null) {
+                            val index = savedQueue.indexOfFirst { it.mid == current.mid }
+                            if (index != -1) {
+                                player.seekTo(index, 0)
+                            }
+                        }
+                    }
+                }
+                // Apply saved play mode
+                applyPlayModeToPlayer(player, _playMode.value)
+            }
+
             player.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     updatePlayerState(player)
@@ -88,6 +124,14 @@ class PlayerViewModel @Inject constructor(
                 
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     updatePlayerState(player)
+                    // Update Room isPlaying status
+                    mediaItem?.mediaMetadata?.extras?.getInt("mid")?.let { mid ->
+                        viewModelScope.launch {
+                            playQueueDao.clearCurrentPlaying()
+                            playQueueDao.setCurrentPlaying(mid)
+                        }
+                    }
+
                     // Load lyrics when song changes
                     mediaItem?.mediaMetadata?.extras?.getString("lyricUrl")?.let {
                         viewModelScope.launch { lyricManager.loadLyric(it) }
@@ -98,31 +142,66 @@ class PlayerViewModel @Inject constructor(
         }, MoreExecutors.directExecutor())
     }
 
+    private fun loadPlayMode() {
+        viewModelScope.launch {
+            preferencesManager.playModeFlow.collect { mode ->
+                if (mode != null) {
+                    try {
+                        _playMode.value = PlayMode.valueOf(mode)
+                        controller?.let { applyPlayModeToPlayer(it, _playMode.value) }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun applyPlayModeToPlayer(player: Player, mode: PlayMode) {
+        when (mode) {
+            PlayMode.SEQUENCE -> {
+                player.repeatMode = Player.REPEAT_MODE_OFF
+                player.shuffleModeEnabled = false
+            }
+            PlayMode.LOOP -> {
+                player.repeatMode = Player.REPEAT_MODE_ALL
+                player.shuffleModeEnabled = false
+            }
+            PlayMode.SHUFFLE -> {
+                player.repeatMode = Player.REPEAT_MODE_ALL
+                player.shuffleModeEnabled = true
+            }
+            PlayMode.SINGLE_LOOP -> {
+                player.repeatMode = Player.REPEAT_MODE_ONE
+                player.shuffleModeEnabled = false
+            }
+        }
+    }
+
+    fun togglePlayMode() {
+        val newMode = when (_playMode.value) {
+            PlayMode.SEQUENCE -> PlayMode.LOOP
+            PlayMode.LOOP -> PlayMode.SHUFFLE
+            PlayMode.SHUFFLE -> PlayMode.SINGLE_LOOP
+            PlayMode.SINGLE_LOOP -> PlayMode.SEQUENCE
+        }
+        _playMode.value = newMode
+        viewModelScope.launch {
+            preferencesManager.savePlayMode(newMode.name)
+        }
+        controller?.let { applyPlayModeToPlayer(it, newMode) }
+    }
+
     private fun updatePlayerState(player: Player) {
         val mediaItem = player.currentMediaItem
-        val currentHeadMusic = mediaItem?.let {
-            val extras = it.mediaMetadata.extras
-            Music(
-                mid = extras?.getInt("mid") ?: 0,
-                title = it.mediaMetadata.title.toString(),
-                artist = it.mediaMetadata.artist.toString(),
-                fileUrl = "", // Not needed for UI usually
-                coverUrl = extras?.getString("coverUrl"),
-                lyricUrl = extras?.getString("lyricUrl"),
-                duration = (player.duration / 1000).toInt(),
-                album = null,
-                playCount = 0,
-                createTime = null,
-                updateTime = null
-            )
-        }
+        val currentHeadMusic = mediaItem?.toMusic()
 
         // Update the backing property directly
         _currentMusic.value = currentHeadMusic
 
         _playerState.value = _playerState.value.copy(
             isPlaying = player.isPlaying,
-            currentPosition = player.currentPosition, // Update position on state change (e.g. seek)
+            currentPosition = player.currentPosition,
             duration = player.duration.coerceAtLeast(0),
             currentHeadMusic = currentHeadMusic
         )
@@ -145,58 +224,112 @@ class PlayerViewModel @Inject constructor(
                         }
                     }
                 }
-                delay(100) // Update every 100ms
+                delay(100) 
             }
         }
     }
 
-    fun playMusic(music: Music) {
+    /**
+     * Insert song after current playing and play it immediately
+     */
+    fun insertAndPlay(music: Music) {
         val player = controller ?: return
         
-        val metadata = MediaMetadata.Builder()
-            .setTitle(music.title)
-            .setArtist(music.artist)
-            .setExtras(android.os.Bundle().apply {
-                putInt("mid", music.mid)
-                putString("coverUrl", music.coverUrl?.let { Constants.BASE_URL + it })
-                putString("lyricUrl", music.lyricUrl?.let { Constants.BASE_URL + it })
-            })
-            .build()
-
-        val mediaItem = MediaItem.Builder()
-            .setUri(Constants.BASE_URL + music.fileUrl)
-            .setMediaMetadata(metadata)
-            .build()
-
-        player.setMediaItem(mediaItem)
-        player.prepare()
-        player.play()
-    }
-
-    fun playPlaylist(playlist: List<Music>, startIndex: Int = 0) {
-        val player = controller ?: return
-        
-        val mediaItems = playlist.map { music ->
-            val metadata = MediaMetadata.Builder()
-                .setTitle(music.title)
-                .setArtist(music.artist)
-                .setExtras(android.os.Bundle().apply {
-                    putInt("mid", music.mid)
-                    putString("coverUrl", music.coverUrl?.let { Constants.BASE_URL + it })
-                    putString("lyricUrl", music.lyricUrl?.let { Constants.BASE_URL + it })
-                })
-                .build()
-
-            MediaItem.Builder()
-                .setUri(Constants.BASE_URL + music.fileUrl)
-                .setMediaMetadata(metadata)
-                .build()
+        viewModelScope.launch {
+            val newItem = music.toPlayQueueEntity()
+            
+            // Check if already in queue
+            // Ideally we should just move it, but for simplicity we treat logic based on task
+            // "相当于点击后列表增加了一首歌曲" -> We just update database
+            
+            val currentIndex = player.currentMediaItemIndex
+            
+            // Update DB
+            playQueueDao.insertAfterCurrent(newItem)
+            
+            // Update Player
+            val mediaItem = music.toMediaItem()
+            
+            // If play queue was empty, simply set it
+            if (player.mediaItemCount == 0) {
+                player.setMediaItem(mediaItem)
+            } else {
+                // Determine insertion index
+                // Note: If shuffle is on, indices are mapped. We insert in the 'logical' list (timeline).
+                // But for simplicity with 'insert after current playing', we insert at currentIndex + 1
+                val insertIndex = if (currentIndex < player.mediaItemCount) currentIndex + 1 else player.mediaItemCount
+                player.addMediaItem(insertIndex, mediaItem)
+                
+                // Play the inserted item
+                player.seekTo(insertIndex, 0)
+            }
+            
+            player.prepare()
+            player.play()
         }
-
-        player.setMediaItems(mediaItems, startIndex, 0)
-        player.prepare()
-        player.play()
     }
+
+    /**
+     * Replace the entire playlist
+     */
+    fun replacePlaylist(playlist: List<Music>) {
+        val player = controller ?: return
+        
+        viewModelScope.launch {
+            val entities = playlist.mapIndexed { index, music ->
+                music.toPlayQueueEntity(sortOrder = index, isPlaying = index == 0)
+            }
+            
+            // Update DB
+            playQueueDao.replaceQueue(entities)
+            
+            // Update Player
+            val mediaItems = playlist.map { it.toMediaItem() }
+            player.setMediaItems(mediaItems)
+            player.prepare()
+            player.play()
+        }
+    }
+
+    fun removeSongFromQueue(entity: PlayQueueEntity) {
+        val player = controller ?: return
+        viewModelScope.launch {
+            playQueueDao.deleteByMid(entity.mid)
+            
+            // Sync with Player
+            // We need to find the index in Player timeline
+            for (i in 0 until player.mediaItemCount) {
+                val itemMid = player.getMediaItemAt(i).mediaMetadata.extras?.getInt("mid")
+                if (itemMid == entity.mid) {
+                    player.removeMediaItem(i)
+                    break
+                }
+            }
+        }
+    }
+
+    fun reorderQueue(fromMid: Int, toMid: Int) {
+        val player = controller ?: return
+        viewModelScope.launch {
+            playQueueDao.reorderItems(fromMid, toMid)
+            
+            // Sync with Player
+            var fromIndex = -1
+            var toIndex = -1
+            
+            for (i in 0 until player.mediaItemCount) {
+                val mid = player.getMediaItemAt(i).mediaMetadata.extras?.getInt("mid")
+                if (mid == fromMid) fromIndex = i
+                if (mid == toMid) toIndex = i
+            }
+            
+            if (fromIndex != -1 && toIndex != -1) {
+                player.moveMediaItem(fromIndex, toIndex)
+            }
+        }
+    }
+
+    // --- Media Control Wrappers ---
 
     fun togglePlayPause() {
         val player = controller ?: return
@@ -219,6 +352,18 @@ class PlayerViewModel @Inject constructor(
         controller?.seekToPrevious()
     }
     
+    fun skipToItem(mid: Int) {
+        val player = controller ?: return
+        for (i in 0 until player.mediaItemCount) {
+             val itemMid = player.getMediaItemAt(i).mediaMetadata.extras?.getInt("mid")
+             if (itemMid == mid) {
+                 player.seekTo(i, 0)
+                 player.play()
+                 return
+             }
+        }
+    }
+    
     fun getCoverUrl(music: Music): String? {
          return music.coverUrl?.let { 
              if (it.startsWith("http")) it else Constants.BASE_URL + it 
@@ -228,6 +373,89 @@ class PlayerViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         controllerFuture?.let { MediaController.releaseFuture(it) }
+    }
+
+    // --- Mappers ---
+
+    private fun setPlayerQueue(player: Player, queue: List<PlayQueueEntity>) {
+        val mediaItems = queue.map { it.toMediaItem() }
+        player.setMediaItems(mediaItems)
+        player.prepare()
+    }
+
+    private fun PlayQueueEntity.toMediaItem(): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setExtras(android.os.Bundle().apply {
+                putInt("mid", mid)
+                putString("coverUrl", coverUri)
+                val finalLyricUrl = lyricUri?.let {
+                    if (it.startsWith("http") || it.startsWith("file") || it.startsWith("/")) it else Constants.BASE_URL + it
+                }
+                putString("lyricUrl", finalLyricUrl)
+            })
+            .build()
+
+        // Handle local vs remote URI
+        val uri = if (fileUri.startsWith("/")) "file://$fileUri" else Constants.BASE_URL + fileUri
+        
+        return MediaItem.Builder()
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+    
+    // Helper used for Music -> MediaItem logic
+    private fun Music.toMediaItem(): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setExtras(android.os.Bundle().apply {
+                putInt("mid", mid)
+                putString("coverUrl", coverUrl)
+                val finalLyricUrl = lyricUrl?.let {
+                    if (it.startsWith("http") || it.startsWith("file") || it.startsWith("/")) it else Constants.BASE_URL + it
+                }
+                putString("lyricUrl", finalLyricUrl)
+            })
+            .build()
+
+        return MediaItem.Builder()
+            .setUri(Constants.BASE_URL + fileUrl)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    private fun MediaItem.toMusic(): Music {
+        val extras = mediaMetadata.extras
+        return Music(
+            mid = extras?.getInt("mid") ?: 0,
+            title = mediaMetadata.title.toString(),
+            artist = mediaMetadata.artist.toString(),
+            album = null,
+            duration = 0, // Not available directly in metadata usually
+            fileUrl = "", 
+            coverUrl = extras?.getString("coverUrl"),
+            lyricUrl = extras?.getString("lyricUrl"),
+            playCount = 0,
+            createTime = null,
+            updateTime = null
+        )
+    }
+    
+    private fun Music.toPlayQueueEntity(sortOrder: Int = 0, isPlaying: Boolean = false): PlayQueueEntity {
+        return PlayQueueEntity(
+            mid = mid,
+            title = title,
+            artist = artist,
+            coverUri = coverUrl,
+            fileUri = fileUrl,
+            lyricUri = lyricUrl,
+            duration = (duration ?: 0) * 1000L,
+            sortOrder = sortOrder,
+            isPlaying = isPlaying
+        )
     }
 }
 

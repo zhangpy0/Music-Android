@@ -24,17 +24,32 @@ class PreferencesManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     
+    
     companion object {
         private val KEY_TOKEN = stringPreferencesKey("auth_token")
         private val KEY_USER_ID = intPreferencesKey("user_id")
         private val KEY_USER_ROLE = stringPreferencesKey("user_role")
         private val KEY_NICKNAME = stringPreferencesKey("nickname")
+        private val KEY_PLAY_MODE = stringPreferencesKey("play_mode")
     }
     
+    // Play Mode Flow
+    val playModeFlow: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[KEY_PLAY_MODE]
+    }
+    
+    // Save play mode
+    suspend fun savePlayMode(mode: String) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_PLAY_MODE] = mode
+        }
+    }
+
     // Token Flow
     val tokenFlow: Flow<String?> = context.dataStore.data.map { preferences ->
         preferences[KEY_TOKEN]
     }
+
     
     // User ID Flow
     val userIdFlow: Flow<Int?> = context.dataStore.data.map { preferences ->

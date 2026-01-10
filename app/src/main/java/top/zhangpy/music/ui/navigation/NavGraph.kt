@@ -7,6 +7,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -17,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
+import top.zhangpy.music.data.model.Music
 import top.zhangpy.music.ui.auth.LoginScreen
 import top.zhangpy.music.ui.auth.RegisterScreen
 import top.zhangpy.music.ui.components.BottomNavBar
@@ -51,6 +55,10 @@ fun MusicNavGraph(
     
     val currentMusic by playerViewModel.currentMusic.collectAsState()
     val isPlaying by playerViewModel.isPlaying.collectAsState()
+    val playQueue by playerViewModel.playQueue.collectAsState()
+    val playMode by playerViewModel.playMode.collectAsState()
+    
+    var showQueueDialog by remember { mutableStateOf(false) }
     
     Scaffold(
         bottomBar = {
@@ -110,7 +118,7 @@ fun MusicNavGraph(
                 composable(Screen.Home.route) {
                     HomeScreen(
                         onMusicClick = { music ->
-                            playerViewModel.playMusic(music)
+                            playerViewModel.insertAndPlay(music)
                             navController.navigate(Screen.Player.route)
                         }
                     )
@@ -119,7 +127,7 @@ fun MusicNavGraph(
                 composable(Screen.Search.route) {
                     SearchScreen(
                         onMusicClick = { music ->
-                            playerViewModel.playMusic(music)
+                            playerViewModel.insertAndPlay(music)
                             navController.navigate(Screen.Player.route)
                         }
                     )
@@ -152,7 +160,11 @@ fun MusicNavGraph(
                     PlaylistDetailScreen(
                         pid = pid,
                         onMusicClick = { music ->
-                            playerViewModel.playMusic(music)
+                            playerViewModel.insertAndPlay(music)
+                            navController.navigate(Screen.Player.route)
+                        },
+                        onPlayAll = { songs ->
+                            playerViewModel.replacePlaylist(songs)
                             navController.navigate(Screen.Player.route)
                         },
                         onBackClick = { navController.popBackStack() }
@@ -173,8 +185,23 @@ fun MusicNavGraph(
                     music = currentMusic!!,
                     isPlaying = isPlaying,
                     onPlayPauseClick = { playerViewModel.togglePlayPause() },
+                    onPlayQueueClick = { showQueueDialog = true },
                     onClick = { navController.navigate(Screen.Player.route) },
                     modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                )
+            }
+            
+            // Play Queue Dialog
+            if (showQueueDialog) {
+                top.zhangpy.music.ui.components.PlayQueueDialog(
+                    queue = playQueue,
+                    currentPlayingMid = currentMusic?.mid,
+                    playMode = playMode,
+                    onDismiss = { showQueueDialog = false },
+                    onPlayModeChange = { playerViewModel.togglePlayMode() },
+                    onItemClick = { item -> playerViewModel.skipToItem(item.mid) },
+                    onItemRemove = { item -> playerViewModel.removeSongFromQueue(item) },
+                    onReorder = { from, to -> playerViewModel.reorderQueue(from, to) }
                 )
             }
         }

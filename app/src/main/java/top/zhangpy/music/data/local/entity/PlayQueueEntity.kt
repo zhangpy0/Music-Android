@@ -14,7 +14,9 @@ data class PlayQueueEntity(
     val artist: String,
     val coverUri: String?,
     val fileUri: String,
+    val lyricUri: String?,
     val duration: Long, // Duration in milliseconds
     val sortOrder: Int,
     val isPlaying: Boolean = false
 )
+

@@ -32,6 +32,7 @@ media3 = "1.9.0"
 coil = "3.3.0"
 ucrop = "2.2.11"
 juniversalchardet = "2.5.0"
+reorderable = "3.0.0"
 
 # Test
 junit = "4.13.2"
@@ -93,6 +94,7 @@ coil-network = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", versi
 datastore-prefs = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 ucrop = { group = "com.github.yalantis", name = "ucrop", version.ref = "ucrop" }
 juniversalchardet = { group = "com.github.albfernandez", name = "juniversalchardet", version.ref = "juniversalchardet" }
+reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.ref = "reorderable" }
 
 # Test
 junit = { group = "junit", name = "junit", version.ref = "junit" }
