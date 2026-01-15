@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -22,7 +23,7 @@ import top.zhangpy.music.MainActivity
 class MusicPlayerService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
-    private var player: ExoPlayer? = null
+    private var player: Player? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -34,10 +35,17 @@ class MusicPlayerService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        player = ExoPlayer.Builder(this)
+        val exoPlayer = ExoPlayer.Builder(this)
             .setAudioAttributes(audioAttributes, true) // Handle audio focus
             .setHandleAudioBecomingNoisy(true) // Handle headphone disconnect
             .build()
+            
+        // Wrap ExoPlayer with ForwardingPlayer to override behavior
+        player = object : ForwardingPlayer(exoPlayer) {
+            override fun seekToPrevious() {
+                seekToPreviousMediaItem()
+            }
+        }
 
         // 2. Initialize MediaSession
         val sessionActivityPendingIntent = packageManager?.getLaunchIntentForPackage(packageName)?.let { sessionIntent ->
