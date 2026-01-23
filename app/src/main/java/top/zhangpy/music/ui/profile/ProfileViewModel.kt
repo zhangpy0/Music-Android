@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import top.zhangpy.music.data.model.User
+import top.zhangpy.music.data.preferences.PreferencesManager
 import top.zhangpy.music.data.repository.UserRepository
 import javax.inject.Inject
 
@@ -17,12 +18,14 @@ data class ProfileUiState(
     val isUploading: Boolean = false,
     val user: User? = null,
     val error: String? = null,
-    val isLoggedOut: Boolean = false
+    val isLoggedOut: Boolean = false,
+    val baseUrl: String = ""
 )
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val preferencesManager: PreferencesManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -30,14 +33,21 @@ class ProfileViewModel @Inject constructor(
 
     init {
         loadProfile()
+        viewModelScope.launch {
+            preferencesManager.baseUrlFlow.collect { url ->
+                _uiState.value = _uiState.value.copy(
+                    baseUrl = url ?: top.zhangpy.music.util.Constants.BASE_URL
+                )
+            }
+        }
     }
 
     fun loadProfile() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            
+
             val result = userRepository.getProfile()
-            
+
             result.fold(
                 onSuccess = { user ->
                     _uiState.value = _uiState.value.copy(
@@ -61,9 +71,9 @@ class ProfileViewModel @Inject constructor(
     fun uploadAvatar(avatarUri: Uri) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isUploading = true)
-            
+
             val result = userRepository.uploadAvatar(avatarUri)
-            
+
             result.fold(
                 onSuccess = { _ ->
                     _uiState.value = _uiState.value.copy(isUploading = false)
@@ -84,6 +94,18 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             userRepository.logout()
             _uiState.value = _uiState.value.copy(isLoggedOut = true)
+        }
+        fun logout() {
+            viewModelScope.launch {
+                userRepository.logout()
+                _uiState.value = _uiState.value.copy(isLoggedOut = true)
+            }
+        }
+    }
+
+    fun updateBaseUrl(url: String) {
+        viewModelScope.launch {
+            preferencesManager.saveBaseUrl(url)
         }
     }
 }

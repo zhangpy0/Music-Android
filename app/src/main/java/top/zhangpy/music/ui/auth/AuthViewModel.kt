@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import top.zhangpy.music.data.model.User
+import top.zhangpy.music.data.preferences.PreferencesManager
 import top.zhangpy.music.data.repository.UserRepository
 import javax.inject.Inject
 
@@ -16,16 +17,28 @@ data class AuthUiState(
     val error: String? = null,
     val loginSuccess: Boolean = false,
     val registerSuccess: Boolean = false,
-    val user: User? = null
+    val user: User? = null,
+    val baseUrl: String = ""
 )
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val preferencesManager: PreferencesManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            preferencesManager.baseUrlFlow.collect { url ->
+                _uiState.value = _uiState.value.copy(
+                    baseUrl = url ?: top.zhangpy.music.util.Constants.BASE_URL
+                )
+            }
+        }
+    }
 
     fun login(username: String, password: String) {
         if (username.isBlank() || password.isBlank()) {
@@ -81,6 +94,12 @@ class AuthViewModel @Inject constructor(
                     )
                 }
             )
+        }
+    }
+
+    fun updateBaseUrl(url: String) {
+        viewModelScope.launch {
+            preferencesManager.saveBaseUrl(url)
         }
     }
 

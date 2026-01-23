@@ -4,7 +4,8 @@ This document provides a comprehensive guide for client developers to integrate 
 
 ## 1. Overview
 
-*   **Base URL**: `http://localhost:8080`
+*   **Base URL**: `http://localhost:8080` (Default).
+*   **Note**: The Client App supports dynamic configuration of the Base URL via the Login or Settings screen.
 *   **API Prefix**: `/api`
 *   **Date Format**: ISO 8601 or `yyyy-MM-dd HH:mm:ss` string (FastJson default).
 *   **Encoding**: UTF-8

@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -28,10 +29,12 @@ fun LoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val focusManager = LocalFocusManager.current
-    
+
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var showBaseUrlDialog by remember { mutableStateOf(false) }
+    var tempBaseUrl by remember { mutableStateOf("") }
     
     // Handle login success
     LaunchedEffect(uiState.loginSuccess) {
@@ -50,12 +53,33 @@ fun LoginScreen(
         }
     }
     
+
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.TopEnd
+            ) {
+                IconButton(onClick = { 
+                    tempBaseUrl = uiState.baseUrl
+                    showBaseUrlDialog = true 
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Server Settings",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(paddingValues)
                 .padding(paddingValues)
                 .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -158,5 +182,46 @@ fun LoginScreen(
                 )
             }
         }
+    }
+
+
+    // Base URL Dialog
+    if (showBaseUrlDialog) {
+        AlertDialog(
+            onDismissRequest = { showBaseUrlDialog = false },
+            title = { Text("服务器设置") },
+            text = {
+                Column {
+                    Text(
+                        text = "请输入服务器地址 (以 http:// 或 https:// 开头，以 / 结尾)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = tempBaseUrl,
+                        onValueChange = { tempBaseUrl = it },
+                        label = { Text("Base URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateBaseUrl(tempBaseUrl)
+                        showBaseUrlDialog = false
+                    }
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBaseUrlDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
     }
 }

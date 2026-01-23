@@ -31,6 +31,7 @@ class PreferencesManager @Inject constructor(
         private val KEY_USER_ROLE = stringPreferencesKey("user_role")
         private val KEY_NICKNAME = stringPreferencesKey("nickname")
         private val KEY_PLAY_MODE = stringPreferencesKey("play_mode")
+        private val KEY_BASE_URL = stringPreferencesKey("base_url")
     }
     
     // Play Mode Flow
@@ -96,6 +97,18 @@ class PreferencesManager @Inject constructor(
             preferences.remove(KEY_USER_ID)
             preferences.remove(KEY_USER_ROLE)
             preferences.remove(KEY_NICKNAME)
+        }
+    }
+
+    // Base URL Flow
+    val baseUrlFlow: Flow<String?> = context.dataStore.data.map { preferences ->
+        preferences[KEY_BASE_URL]
+    }
+
+    // Save Base URL
+    suspend fun saveBaseUrl(url: String) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_BASE_URL] = url
         }
     }
 }

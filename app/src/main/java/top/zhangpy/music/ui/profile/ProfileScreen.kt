@@ -42,6 +42,8 @@ fun ProfileScreen(
     }
 
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showBaseUrlDialog by remember { mutableStateOf(false) }
+    var tempBaseUrl by remember { mutableStateOf("") }
     
     // Image picker with circle overlay for avatar
     val imagePicker = rememberImagePickerWithCrop(
@@ -157,12 +159,16 @@ fun ProfileScreen(
 
                 // Menu items
                 ListItem(
-                    headlineContent = { Text("设置") },
+                    headlineContent = { Text("服务器设置") },
                     leadingContent = {
                         Icon(Icons.Default.Settings, contentDescription = null)
                     },
                     trailingContent = {
                         Icon(Icons.Default.ChevronRight, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable {
+                        tempBaseUrl = uiState.baseUrl
+                        showBaseUrlDialog = true
                     }
                 )
 
@@ -225,6 +231,46 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    // Base URL Dialog
+    if (showBaseUrlDialog) {
+        AlertDialog(
+            onDismissRequest = { showBaseUrlDialog = false },
+            title = { Text("服务器设置") },
+            text = {
+                Column {
+                    Text(
+                        text = "请输入服务器地址 (以 http:// 或 https:// 开头，以 / 结尾)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = tempBaseUrl,
+                        onValueChange = { tempBaseUrl = it },
+                        label = { Text("Base URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateBaseUrl(tempBaseUrl)
+                        showBaseUrlDialog = false
+                    }
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBaseUrlDialog = false }) {
                     Text("取消")
                 }
             }
