@@ -1,6 +1,6 @@
 [versions]
 # Core & Build
-agp = "8.13.2"
+agp = "9.0.0"
 kotlin = "2.3.0"
 coreKtx = "1.17.0"
 appcompat = "1.7.1"
@@ -118,5 +118,5 @@ network = ["retrofit", "retrofit-gson", "okhttp", "okhttp-logging", "gson"]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version = "2.3.0" } # 需匹配 Kotlin 版本
+ksp = { id = "com.google.devtools.ksp", version = "2.3.2" } # 需匹配 Kotlin 版本
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
