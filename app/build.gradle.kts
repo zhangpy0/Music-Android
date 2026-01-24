@@ -296,6 +296,8 @@ dependencies {
     // Media3 (示例)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    implementation(libs.media3.datasource.okhttp)
+    implementation(libs.media3.ui)
 
     // Coil & Datastore
     implementation(libs.coil.compose)

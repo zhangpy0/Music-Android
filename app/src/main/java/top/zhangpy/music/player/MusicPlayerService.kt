@@ -12,7 +12,11 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dagger.hilt.android.AndroidEntryPoint
+import okhttp3.OkHttpClient
+import javax.inject.Inject
 import top.zhangpy.music.MainActivity
 
 /**
@@ -21,6 +25,9 @@ import top.zhangpy.music.MainActivity
  */
 @AndroidEntryPoint
 class MusicPlayerService : MediaSessionService() {
+
+    @Inject
+    lateinit var okHttpClient: OkHttpClient
 
     private var mediaSession: MediaSession? = null
     private var player: Player? = null
@@ -34,8 +41,14 @@ class MusicPlayerService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .setUsage(C.USAGE_MEDIA)
             .build()
+        
+        // Create Data Source Factory using the injected OkHttpClient
+        val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(dataSourceFactory)
 
         val exoPlayer = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, true) // Handle audio focus
             .setHandleAudioBecomingNoisy(true) // Handle headphone disconnect
             .build()

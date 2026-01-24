@@ -15,8 +15,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class LyricManager @Inject constructor() {
-    private val client = OkHttpClient()
+class LyricManager @Inject constructor(
+    private val client: OkHttpClient
+) {
 
     private val _lyrics = MutableStateFlow<List<LyricLine>>(emptyList())
     val lyrics: StateFlow<List<LyricLine>> = _lyrics.asStateFlow()

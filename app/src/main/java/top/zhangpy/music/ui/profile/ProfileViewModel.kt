@@ -95,12 +95,6 @@ class ProfileViewModel @Inject constructor(
             userRepository.logout()
             _uiState.value = _uiState.value.copy(isLoggedOut = true)
         }
-        fun logout() {
-            viewModelScope.launch {
-                userRepository.logout()
-                _uiState.value = _uiState.value.copy(isLoggedOut = true)
-            }
-        }
     }
 
     fun updateBaseUrl(url: String) {
