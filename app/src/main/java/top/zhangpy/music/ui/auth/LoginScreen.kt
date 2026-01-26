@@ -19,6 +19,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import top.zhangpy.music.util.InputConstraints
+import top.zhangpy.music.util.InputValidator
+import top.zhangpy.music.util.limitLength
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
 @Composable
@@ -109,7 +112,7 @@ fun LoginScreen(
             // Username field
             OutlinedTextField(
                 value = username,
-                onValueChange = { username = it },
+                onValueChange = { username = it.limitLength(InputConstraints.USERNAME_MAX_LENGTH) },
                 label = { Text("账号") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -119,7 +122,10 @@ fun LoginScreen(
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                )
+                ),
+                supportingText = {
+                    Text("${username.length}/${InputConstraints.USERNAME_MAX_LENGTH}")
+                }
             )
             
             Spacer(modifier = Modifier.height(16.dp))
@@ -127,7 +133,7 @@ fun LoginScreen(
             // Password field
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = { password = it.limitLength(InputConstraints.PASSWORD_MAX_LENGTH) },
                 label = { Text("密码") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -198,21 +204,32 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    val baseUrlValidation = remember(tempBaseUrl) {
+                        if (tempBaseUrl.isBlank()) null else InputValidator.validateBaseUrl(tempBaseUrl)
+                    }
                     OutlinedTextField(
                         value = tempBaseUrl,
-                        onValueChange = { tempBaseUrl = it },
+                        onValueChange = { tempBaseUrl = it.limitLength(InputConstraints.BASE_URL_MAX_LENGTH) },
                         label = { Text("Base URL") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = baseUrlValidation?.isValid == false,
+                        supportingText = {
+                            baseUrlValidation?.errorMessage?.let { Text(it) }
+                        }
                     )
                 }
             },
             confirmButton = {
+                val isValidUrl = remember(tempBaseUrl) {
+                    InputValidator.validateBaseUrl(tempBaseUrl).isValid
+                }
                 TextButton(
                     onClick = {
                         viewModel.updateBaseUrl(tempBaseUrl)
                         showBaseUrlDialog = false
-                    }
+                    },
+                    enabled = isValidUrl
                 ) {
                     Text("保存")
                 }

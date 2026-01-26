@@ -19,6 +19,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import top.zhangpy.music.util.InputConstraints
+import top.zhangpy.music.util.InputValidator
+import top.zhangpy.music.util.filterUsernameChars
+import top.zhangpy.music.util.limitLength
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
 
@@ -92,9 +96,14 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(32.dp))
             
             // Username field
+            val usernameValidation = remember(username) {
+                if (username.isEmpty()) null else InputValidator.validateUsername(username)
+            }
             OutlinedTextField(
                 value = username,
-                onValueChange = { username = it },
+                onValueChange = { 
+                    username = it.filterUsernameChars().limitLength(InputConstraints.USERNAME_MAX_LENGTH) 
+                },
                 label = { Text("账号") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -104,7 +113,12 @@ fun RegisterScreen(
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                )
+                ),
+                isError = usernameValidation?.isValid == false,
+                supportingText = {
+                    usernameValidation?.errorMessage?.let { Text(it) }
+                        ?: Text("${username.length}/${InputConstraints.USERNAME_MAX_LENGTH} (字母/数字/下划线)")
+                }
             )
             
             Spacer(modifier = Modifier.height(16.dp))
@@ -112,7 +126,7 @@ fun RegisterScreen(
             // Nickname field
             OutlinedTextField(
                 value = nickname,
-                onValueChange = { nickname = it },
+                onValueChange = { nickname = it.limitLength(InputConstraints.NICKNAME_MAX_LENGTH) },
                 label = { Text("昵称") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -122,15 +136,21 @@ fun RegisterScreen(
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                )
+                ),
+                supportingText = {
+                    Text("${nickname.length}/${InputConstraints.NICKNAME_MAX_LENGTH}")
+                }
             )
             
             Spacer(modifier = Modifier.height(16.dp))
             
             // Password field
+            val passwordValidation = remember(password) {
+                if (password.isEmpty()) null else InputValidator.validatePassword(password)
+            }
             OutlinedTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = { password = it.limitLength(InputConstraints.PASSWORD_MAX_LENGTH) },
                 label = { Text("密码") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -149,6 +169,11 @@ fun RegisterScreen(
                             contentDescription = if (passwordVisible) "Hide password" else "Show password"
                         )
                     }
+                },
+                isError = passwordValidation?.isValid == false,
+                supportingText = {
+                    passwordValidation?.errorMessage?.let { Text(it) }
+                        ?: Text("至少${InputConstraints.PASSWORD_MIN_LENGTH}个字符")
                 }
             )
             

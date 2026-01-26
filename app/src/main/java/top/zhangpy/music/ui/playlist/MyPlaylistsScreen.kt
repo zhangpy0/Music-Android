@@ -32,6 +32,9 @@ import top.zhangpy.music.ui.components.EmptyView
 import top.zhangpy.music.ui.components.ErrorView
 import top.zhangpy.music.ui.components.LoadingView
 import top.zhangpy.music.util.Constants
+import top.zhangpy.music.util.InputConstraints
+import top.zhangpy.music.util.InputValidator
+import top.zhangpy.music.util.limitLength
 import top.zhangpy.music.util.rememberImagePickerWithCrop
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -274,27 +277,47 @@ fun CreatePlaylistDialog(
                 
                 Spacer(modifier = Modifier.height(16.dp))
                 
+                val nameValidation = remember(name) {
+                    if (name.isEmpty()) null else InputValidator.validatePlaylistName(name)
+                }
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it.limitLength(InputConstraints.PLAYLIST_NAME_MAX_LENGTH) },
                     label = { Text("歌单名称") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = nameValidation?.isValid == false,
+                    supportingText = {
+                        nameValidation?.errorMessage?.let { Text(it) }
+                            ?: Text("${name.length}/${InputConstraints.PLAYLIST_NAME_MAX_LENGTH}")
+                    }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                val descValidation = remember(description) {
+                    InputValidator.validatePlaylistDescription(description)
+                }
                 OutlinedTextField(
                     value = description,
-                    onValueChange = { description = it },
+                    onValueChange = { description = it.limitLength(InputConstraints.PLAYLIST_DESC_MAX_LENGTH) },
                     label = { Text("简介（可选）") },
                     maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = !descValidation.isValid,
+                    supportingText = {
+                        descValidation.errorMessage?.let { Text(it) }
+                            ?: Text("${description.length}/${InputConstraints.PLAYLIST_DESC_MAX_LENGTH}")
+                    }
                 )
             }
         },
         confirmButton = {
+            val isValid = remember(name, description) {
+                InputValidator.validatePlaylistName(name).isValid &&
+                InputValidator.validatePlaylistDescription(description).isValid
+            }
             TextButton(
                 onClick = { onCreate(name, description.ifBlank { null }, selectedCoverUri) },
-                enabled = name.isNotBlank()
+                enabled = isValid
             ) {
                 Text("创建")
             }

@@ -23,6 +23,9 @@ import coil3.compose.AsyncImage
 
 import top.zhangpy.music.ui.components.LoadingView
 import top.zhangpy.music.util.Constants
+import top.zhangpy.music.util.InputConstraints
+import top.zhangpy.music.util.InputValidator
+import top.zhangpy.music.util.limitLength
 import top.zhangpy.music.util.rememberImagePickerWithCrop
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -250,21 +253,32 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    val baseUrlValidation = remember(tempBaseUrl) {
+                        if (tempBaseUrl.isBlank()) null else InputValidator.validateBaseUrl(tempBaseUrl)
+                    }
                     OutlinedTextField(
                         value = tempBaseUrl,
-                        onValueChange = { tempBaseUrl = it },
+                        onValueChange = { tempBaseUrl = it.limitLength(InputConstraints.BASE_URL_MAX_LENGTH) },
                         label = { Text("Base URL") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = baseUrlValidation?.isValid == false,
+                        supportingText = {
+                            baseUrlValidation?.errorMessage?.let { Text(it) }
+                        }
                     )
                 }
             },
             confirmButton = {
+                val isValidUrl = remember(tempBaseUrl) {
+                    InputValidator.validateBaseUrl(tempBaseUrl).isValid
+                }
                 TextButton(
                     onClick = {
                         viewModel.updateBaseUrl(tempBaseUrl)
                         showBaseUrlDialog = false
-                    }
+                    },
+                    enabled = isValidUrl
                 ) {
                     Text("保存")
                 }

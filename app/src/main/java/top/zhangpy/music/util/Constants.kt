@@ -2,7 +2,7 @@ package top.zhangpy.music.util
 
 object Constants {
     // Server Base URL (use 10.0.2.2 for Android emulator to access localhost)
-    const val BASE_URL = "http://192.168.3.26:8080/"
+    const val BASE_URL = "http://47.99.88.164:8080/"
     
     // API Prefix
     const val API_PREFIX = "api/"
