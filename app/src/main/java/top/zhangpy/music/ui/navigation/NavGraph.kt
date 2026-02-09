@@ -34,6 +34,8 @@ import top.zhangpy.music.ui.playlist.MyPlaylistsScreen
 import top.zhangpy.music.ui.playlist.PlaylistDetailScreen
 import top.zhangpy.music.ui.profile.ProfileScreen
 import top.zhangpy.music.ui.search.SearchScreen
+import top.zhangpy.music.ui.recommendation.RecommendationFloatingWindow
+import top.zhangpy.music.ui.recommendation.RecommendationViewModel
 
 @Composable
 fun MusicNavGraph(
@@ -218,6 +220,27 @@ fun MusicNavGraph(
                     onReorder = { from, to -> playerViewModel.reorderQueue(from, to) }
                 )
             }
+            
+            // Recommendation Floating Window (always rendered, controls own visibility)
+            val recommendationViewModel: RecommendationViewModel = hiltViewModel()
+            val isHeartbeatMode by playerViewModel.isHeartbeatMode.collectAsState()
+            
+            // Trigger recommendation fetch when playing and not in heartbeat mode
+            if (currentMusic != null && isPlaying && !isHeartbeatMode) {
+                // Only fetch once when criteria is met (can be enhanced with timer logic)
+                recommendationViewModel.show()
+                recommendationViewModel.fetchRecommendation()
+            }
+            
+            RecommendationFloatingWindow(
+                onSongClick = { music ->
+                    playerViewModel.insertAndPlay(music)
+                },
+                onHeartbeatMode = {
+                    playerViewModel.toggleHeartbeatMode()
+                },
+                viewModel = recommendationViewModel
+            )
         }
     }
 }

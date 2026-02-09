@@ -21,10 +21,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.zhangpy.music.data.local.dao.PlayQueueDao
+import top.zhangpy.music.data.local.dao.RecentPlayDao
 import top.zhangpy.music.data.local.entity.PlayQueueEntity
+import top.zhangpy.music.data.local.entity.RecentPlayEntity
 import top.zhangpy.music.data.model.Music
 import top.zhangpy.music.data.model.PlayMode
 import top.zhangpy.music.data.preferences.PreferencesManager
+import top.zhangpy.music.data.repository.RecommendationRepository
 import top.zhangpy.music.player.LyricManager
 import top.zhangpy.music.player.MusicPlayerService
 import top.zhangpy.music.util.Constants
@@ -35,8 +38,10 @@ import javax.inject.Inject
 class PlayerViewModel @Inject constructor(
     private val application: Application,
     private val playQueueDao: PlayQueueDao,
+    private val recentPlayDao: RecentPlayDao,
     private val lyricManager: LyricManager,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val recommendationRepository: RecommendationRepository
 ) : ViewModel() {
 
     // --- MediaController & Player State ---
@@ -70,6 +75,14 @@ class PlayerViewModel @Inject constructor(
         get() = _playerState.mapState { it.currentPosition }
     val duration: StateFlow<Long>
         get() = _playerState.mapState { it.duration }
+
+    // --- Heartbeat Mode ---
+    private val _isHeartbeatMode = MutableStateFlow(false)
+    val isHeartbeatMode: StateFlow<Boolean> = _isHeartbeatMode.asStateFlow()
+
+    // --- Play Tracking (for recent history) ---
+    private var currentSongStartTime: Long = 0L
+    private var currentSongMid: Int? = null
     
     // Helper to map state for simplified access
     private fun <T> StateFlow<PlayerState>.mapState(transform: (PlayerState) -> T): StateFlow<T> {
@@ -124,6 +137,32 @@ class PlayerViewModel @Inject constructor(
                 
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     updatePlayerState(player)
+                    
+                    // Save previous song play duration if > 10 seconds
+                    currentSongMid?.let { mid ->
+                        val playDuration = System.currentTimeMillis() - currentSongStartTime
+                        if (playDuration >= 10000) { // 10 seconds threshold
+                            viewModelScope.launch {
+                                val current = _currentMusic.value
+                                if (current != null && current.mid == mid) {
+                                    recentPlayDao.insertOrUpdate(
+                                        RecentPlayEntity(
+                                            mid = mid,
+                                            title = current.title,
+                                            artist = current.artist,
+                                            playedAt = System.currentTimeMillis(),
+                                            playDuration = playDuration
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Track new song start time
+                    currentSongMid = mediaItem?.mediaMetadata?.extras?.getInt("mid")
+                    currentSongStartTime = System.currentTimeMillis()
+                    
                     // Update Room isPlaying status
                     mediaItem?.mediaMetadata?.extras?.getInt("mid")?.let { mid ->
                         viewModelScope.launch {
@@ -136,6 +175,11 @@ class PlayerViewModel @Inject constructor(
                     mediaItem?.mediaMetadata?.extras?.getString("lyricUrl")?.let {
                         viewModelScope.launch { lyricManager.loadLyric(it) }
                     } ?: lyricManager.clear()
+                    
+                    // Heartbeat mode: fetch next recommendation when song changes
+                    if (_isHeartbeatMode.value && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                        fetchAndPlayNextRecommendation()
+                    }
                 }
             })
             updatePlayerState(player)
@@ -490,7 +534,70 @@ class PlayerViewModel @Inject constructor(
             isPlaying = isPlaying
         )
     }
+
+    // --- Heartbeat Mode ---
+
+    /**
+     * Toggle heartbeat mode.
+     * When enabled, clears the queue and continuously plays AI-recommended songs.
+     */
+    fun toggleHeartbeatMode() {
+        if (_isHeartbeatMode.value) {
+            // Disable heartbeat mode
+            _isHeartbeatMode.value = false
+        } else {
+            // Enable heartbeat mode
+            _isHeartbeatMode.value = true
+            startHeartbeatMode()
+        }
+    }
+
+    /**
+     * Start heartbeat mode: clear queue and fetch first recommendation
+     */
+    private fun startHeartbeatMode() {
+        viewModelScope.launch {
+            // Clear current queue
+            playQueueDao.clearAll()
+            
+            // Fetch and play first recommendation
+            fetchAndPlayNextRecommendation()
+        }
+    }
+
+    /**
+     * Fetch next recommendation and add to queue/play immediately.
+     * Called automatically during heartbeat mode transitions.
+     */
+    private fun fetchAndPlayNextRecommendation() {
+        viewModelScope.launch {
+            val result = recommendationRepository.getDailyRecommendation(historyLimit = 5)
+            
+            result.fold(
+                onSuccess = { recommendation ->
+                    // Add recommended song to queue and play
+                    val recommendedMusic = recommendation.song
+                    insertAndPlay(recommendedMusic)
+                },
+                onFailure = { exception ->
+                    // If no recommendation available, disable heartbeat mode
+                    _isHeartbeatMode.value = false
+                }
+            )
+        }
+    }
+
+    /**
+     * Manually request a recommendation (for floating window)
+     */
+    fun requestRecommendation() {
+        viewModelScope.launch {
+            val result = recommendationRepository.getDailyRecommendation(historyLimit = 5)
+            // Result will be displayed by RecommendationViewModel
+        }
+    }
 }
+
 
 data class PlayerState(
     val isPlaying: Boolean = false,

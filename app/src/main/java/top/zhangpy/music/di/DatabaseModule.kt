@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import top.zhangpy.music.data.local.AppDatabase
 import top.zhangpy.music.data.local.dao.PlayQueueDao
+import top.zhangpy.music.data.local.dao.RecentPlayDao
 import top.zhangpy.music.data.local.dao.SearchHistoryDao
 import javax.inject.Singleton
 
@@ -24,7 +25,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "music_database"
         )
-        .addMigrations(AppDatabase.MIGRATION_1_2)
+        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
         .build()
     }
 
@@ -37,4 +38,10 @@ object DatabaseModule {
     fun providePlayQueueDao(database: AppDatabase): PlayQueueDao {
         return database.playQueueDao()
     }
+
+    @Provides
+    fun provideRecentPlayDao(database: AppDatabase): RecentPlayDao {
+        return database.recentPlayDao()
+    }
 }
+

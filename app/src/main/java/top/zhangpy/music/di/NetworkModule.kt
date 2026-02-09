@@ -75,4 +75,10 @@ object NetworkModule {
     fun provideAdminApi(retrofit: Retrofit): AdminApi {
         return retrofit.create(AdminApi::class.java)
     }
+
+    @Provides
+    @Singleton
+    fun provideRecommendationApi(retrofit: Retrofit): RecommendationApi {
+        return retrofit.create(RecommendationApi::class.java)
+    }
 }
