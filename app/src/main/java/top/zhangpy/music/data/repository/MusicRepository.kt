@@ -43,11 +43,14 @@ class MusicRepository @Inject constructor(
      */
     suspend fun searchMusic(keyword: String, type: String? = null): Result<List<Music>> {
         return try {
-            // Save to search history
+            // Save to search history (with dedup)
+            val searchType = type ?: "all"
+            searchHistoryDao.deleteByKeywordAndType(keyword, searchType, false)
             searchHistoryDao.insert(
                 SearchHistoryEntity(
                     keyword = keyword,
-                    type = type ?: "all"
+                    type = searchType,
+                    isSmartSearch = false
                 )
             )
             
@@ -60,6 +63,21 @@ class MusicRepository @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * Save search history for smart search
+     */
+    suspend fun saveSmartSearchHistory(keyword: String) {
+        // Dedup smart search history
+        searchHistoryDao.deleteByKeywordAndType(keyword, "smart", true)
+        searchHistoryDao.insert(
+            SearchHistoryEntity(
+                keyword = keyword,
+                type = "smart",
+                isSmartSearch = true
+            )
+        )
     }
     
     /**

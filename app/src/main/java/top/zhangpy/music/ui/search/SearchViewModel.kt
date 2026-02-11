@@ -139,6 +139,9 @@ class SearchViewModel @Inject constructor(
                 smartSearchError = null
             )
 
+            // Save smart search history
+            musicRepository.saveSmartSearchHistory(query)
+
             val result = recommendationRepository.naturalSearch(query)
 
             result.fold(
@@ -162,8 +165,12 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    fun searchFromHistory(keyword: String) {
-        _uiState.value = _uiState.value.copy(query = keyword)
+    fun searchFromHistory(keyword: String, isSmartSearch: Boolean = false) {
+        if (isSmartSearch) {
+            _uiState.value = _uiState.value.copy(query = keyword, searchMode = SearchMode.SMART)
+        } else {
+            _uiState.value = _uiState.value.copy(query = keyword, searchMode = SearchMode.NORMAL)
+        }
         search(keyword)
     }
 

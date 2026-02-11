@@ -12,5 +12,6 @@ data class SearchHistoryEntity(
     val id: Int = 0,
     val keyword: String,
     val type: String, // "title", "artist", "album"
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val isSmartSearch: Boolean = false // true for AI smart search
 )

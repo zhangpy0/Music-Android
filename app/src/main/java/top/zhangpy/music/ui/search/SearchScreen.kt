@@ -278,7 +278,25 @@ fun SearchScreen(
                                     key = { it.id }
                                 ) { historyItem ->
                                     ListItem(
-                                        headlineContent = { Text(historyItem.keyword) },
+                                        headlineContent = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(historyItem.keyword)
+                                                if (historyItem.isSmartSearch) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Surface(
+                                                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                        shape = MaterialTheme.shapes.extraSmall
+                                                    ) {
+                                                        Text(
+                                                            text = "🤖 智能",
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        },
                                         leadingContent = {
                                             Icon(
                                                 Icons.Default.History,
@@ -298,7 +316,7 @@ fun SearchScreen(
                                             }
                                         },
                                         modifier = Modifier.clickable {
-                                            viewModel.searchFromHistory(historyItem.keyword)
+                                            viewModel.searchFromHistory(historyItem.keyword, historyItem.isSmartSearch)
                                         }
                                     )
                                 }

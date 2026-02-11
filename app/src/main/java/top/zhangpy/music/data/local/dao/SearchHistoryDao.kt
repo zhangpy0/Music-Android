@@ -21,4 +21,7 @@ interface SearchHistoryDao {
 
     @Query("SELECT * FROM search_history WHERE keyword LIKE :query || '%' ORDER BY timestamp DESC LIMIT 5")
     fun searchSuggestions(query: String): Flow<List<SearchHistoryEntity>>
+
+    @Query("DELETE FROM search_history WHERE keyword = :keyword AND type = :type AND isSmartSearch = :isSmartSearch")
+    suspend fun deleteByKeywordAndType(keyword: String, type: String, isSmartSearch: Boolean)
 }
