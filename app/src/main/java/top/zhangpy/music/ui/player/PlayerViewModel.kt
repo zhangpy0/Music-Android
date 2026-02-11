@@ -80,9 +80,23 @@ class PlayerViewModel @Inject constructor(
     private val _isHeartbeatMode = MutableStateFlow(false)
     val isHeartbeatMode: StateFlow<Boolean> = _isHeartbeatMode.asStateFlow()
 
+    /**
+     * Pre-fetched next song for heartbeat mode.
+     * Written by NavGraph when RecommendationViewModel gets a new recommendation.
+     * Read by onMediaItemTransition when current song ends.
+     */
+    private val _nextHeartbeatSong = MutableStateFlow<Music?>(null)
+    val nextHeartbeatSong: StateFlow<Music?> = _nextHeartbeatSong.asStateFlow()
+
+    fun setNextHeartbeatSong(music: Music?) {
+        _nextHeartbeatSong.value = music
+    }
+
     // --- Play Tracking (for recent history) ---
     private var currentSongStartTime: Long = 0L
     private var currentSongMid: Int? = null
+    private var currentSongTitle: String? = null
+    private var currentSongArtist: String? = null
     
     // Helper to map state for simplified access
     private fun <T> StateFlow<PlayerState>.mapState(transform: (PlayerState) -> T): StateFlow<T> {
@@ -136,35 +150,34 @@ class PlayerViewModel @Inject constructor(
                 }
                 
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    // ① Save previous song's play duration BEFORE updatePlayerState
+                    saveCurrentSongHistory()
+                    
+                    // ② Update state (this changes _currentMusic to the NEW song)
                     updatePlayerState(player)
                     
-                    // Save previous song play duration if > 10 seconds
-                    currentSongMid?.let { mid ->
-                        val playDuration = System.currentTimeMillis() - currentSongStartTime
-                        if (playDuration >= 10000) { // 10 seconds threshold
-                            viewModelScope.launch {
-                                val current = _currentMusic.value
-                                if (current != null && current.mid == mid) {
-                                    recentPlayDao.insertOrUpdate(
-                                        RecentPlayEntity(
-                                            mid = mid,
-                                            title = current.title,
-                                            artist = current.artist,
-                                            playedAt = System.currentTimeMillis(),
-                                            playDuration = playDuration
-                                        )
-                                    )
-                                }
-                            }
+                    // ③ Record new song start: insert immediately with duration=0
+                    val newMid = mediaItem?.mediaMetadata?.extras?.getInt("mid")
+                    val newTitle = mediaItem?.mediaMetadata?.title?.toString()
+                    val newArtist = mediaItem?.mediaMetadata?.artist?.toString()
+                    currentSongMid = newMid
+                    currentSongTitle = newTitle
+                    currentSongArtist = newArtist
+                    currentSongStartTime = System.currentTimeMillis()
+                    
+                    if (newMid != null && newTitle != null && newArtist != null) {
+                        viewModelScope.launch {
+                            recentPlayDao.insertOrUpdateKeepDuration(
+                                mid = newMid,
+                                title = newTitle,
+                                artist = newArtist,
+                                playedAt = System.currentTimeMillis()
+                            )
                         }
                     }
                     
-                    // Track new song start time
-                    currentSongMid = mediaItem?.mediaMetadata?.extras?.getInt("mid")
-                    currentSongStartTime = System.currentTimeMillis()
-                    
                     // Update Room isPlaying status
-                    mediaItem?.mediaMetadata?.extras?.getInt("mid")?.let { mid ->
+                    newMid?.let { mid ->
                         viewModelScope.launch {
                             playQueueDao.clearCurrentPlaying()
                             playQueueDao.setCurrentPlaying(mid)
@@ -176,9 +189,16 @@ class PlayerViewModel @Inject constructor(
                         viewModelScope.launch { lyricManager.loadLyric(it) }
                     } ?: lyricManager.clear()
                     
-                    // Heartbeat mode: fetch next recommendation when song changes
+                    // Heartbeat mode: auto-play pre-fetched recommendation when song ends
                     if (_isHeartbeatMode.value && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                        fetchAndPlayNextRecommendation()
+                        val nextSong = _nextHeartbeatSong.value
+                        if (nextSong != null) {
+                            _nextHeartbeatSong.value = null
+                            insertAndPlay(nextSong)
+                        } else {
+                            // No pre-fetched song available — disable heartbeat mode
+                            _isHeartbeatMode.value = false
+                        }
                     }
                 }
             })
@@ -447,7 +467,32 @@ class PlayerViewModel @Inject constructor(
          }
     }
 
+    /**
+     * Save the current song's play duration to recent_play.
+     * Called on song transition and onCleared (App exit).
+     */
+    private fun saveCurrentSongHistory() {
+        val mid = currentSongMid ?: return
+        val title = currentSongTitle ?: return
+        val artist = currentSongArtist ?: return
+        val playDuration = System.currentTimeMillis() - currentSongStartTime
+        
+        viewModelScope.launch {
+            recentPlayDao.insertOrUpdate(
+                RecentPlayEntity(
+                    mid = mid,
+                    title = title,
+                    artist = artist,
+                    playedAt = System.currentTimeMillis(),
+                    playDuration = playDuration
+                )
+            )
+        }
+    }
+
     override fun onCleared() {
+        // Flush current song's play record before ViewModel is destroyed
+        saveCurrentSongHistory()
         super.onCleared()
         controllerFuture?.let { MediaController.releaseFuture(it) }
     }
@@ -538,62 +583,25 @@ class PlayerViewModel @Inject constructor(
     // --- Heartbeat Mode ---
 
     /**
-     * Toggle heartbeat mode.
-     * When enabled, clears the queue and continuously plays AI-recommended songs.
+     * Toggle heartbeat mode off only.
+     * To start heartbeat mode, use startHeartbeatWithSong() from NavGraph.
      */
-    fun toggleHeartbeatMode() {
-        if (_isHeartbeatMode.value) {
-            // Disable heartbeat mode
-            _isHeartbeatMode.value = false
-        } else {
-            // Enable heartbeat mode
+    fun disableHeartbeatMode() {
+        _isHeartbeatMode.value = false
+        _nextHeartbeatSong.value = null
+    }
+
+    /**
+     * Start heartbeat mode with a specific song (the current recommendation).
+     * Called by NavGraph which reads the song from RecommendationViewModel.
+     * 
+     * Flow: clear queue → play given song → heartbeat flag on → wait for pre-fetch
+     */
+    fun startHeartbeatWithSong(music: Music) {
+        viewModelScope.launch {
             _isHeartbeatMode.value = true
-            startHeartbeatMode()
-        }
-    }
-
-    /**
-     * Start heartbeat mode: clear queue and fetch first recommendation
-     */
-    private fun startHeartbeatMode() {
-        viewModelScope.launch {
-            // Clear current queue
-            playQueueDao.clearAll()
-            
-            // Fetch and play first recommendation
-            fetchAndPlayNextRecommendation()
-        }
-    }
-
-    /**
-     * Fetch next recommendation and add to queue/play immediately.
-     * Called automatically during heartbeat mode transitions.
-     */
-    private fun fetchAndPlayNextRecommendation() {
-        viewModelScope.launch {
-            val result = recommendationRepository.getDailyRecommendation(historyLimit = 5)
-            
-            result.fold(
-                onSuccess = { recommendation ->
-                    // Add recommended song to queue and play
-                    val recommendedMusic = recommendation.song
-                    insertAndPlay(recommendedMusic)
-                },
-                onFailure = { exception ->
-                    // If no recommendation available, disable heartbeat mode
-                    _isHeartbeatMode.value = false
-                }
-            )
-        }
-    }
-
-    /**
-     * Manually request a recommendation (for floating window)
-     */
-    fun requestRecommendation() {
-        viewModelScope.launch {
-            val result = recommendationRepository.getDailyRecommendation(historyLimit = 5)
-            // Result will be displayed by RecommendationViewModel
+            _nextHeartbeatSong.value = null
+            insertAndPlay(music)
         }
     }
 }

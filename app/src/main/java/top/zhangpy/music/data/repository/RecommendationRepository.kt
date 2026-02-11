@@ -21,22 +21,45 @@ class RecommendationRepository @Inject constructor(
 ) {
     
     /**
+     * Observable flow of recent play mids.
+     * Emits when recent play history changes (new songs played > 10s).
+     * Used by RecommendationViewModel to trigger recommendation fetches.
+     */
+    val recentMidsFlow = recentPlayDao.getRecentMidsFlow()
+    
+    /**
      * Get daily recommendation based on user's listening history.
      * Automatically fetches recent play history from local database.
      * 
+     * @param currentPlayingMid The mid of the song currently playing (highest weight signal).
+     *   Prepended to historyMids so the server's time-decay gives it weight index 0 (highest).
      * @param historyLimit Maximum number of recent songs to consider (default 5)
      * @return Recommended song with AI-generated explanation
      */
-    suspend fun getDailyRecommendation(historyLimit: Int = 5): Result<RecommendationResponse> {
+    suspend fun getDailyRecommendation(
+        currentPlayingMid: Int? = null,
+        historyLimit: Int = 3
+    ): Result<RecommendationResponse> {
         return try {
             // Get recent play history from local DB (only songs played > 10 seconds)
             val historyMids = recentPlayDao.getRecentMids(limit = historyLimit)
             
-            if (historyMids.isEmpty()) {
+            // Prepend current playing song (will become last after reverse = highest weight)
+            val descMids = if (currentPlayingMid != null) {
+                listOf(currentPlayingMid) + historyMids.filter { it != currentPlayingMid }
+            } else {
+                historyMids
+            }
+            
+            if (descMids.isEmpty()) {
                 return Result.failure(Exception("暂无播放历史，请先听几首歌"))
             }
             
-            val request = RecommendRequest(historyMids = historyMids)
+            // Server decay formula: weight = 0.8 + 0.2*(i/n)
+            // → last element in list gets highest weight (1.0)
+            // → DAO returns DESC (newest first), so reverse to ASC (oldest→newest)
+            // → currentPlayingMid ends up last = highest weight
+            val request = RecommendRequest(historyMids = descMids.reversed())
             val response = recommendationApi.getDailyRecommendation(request)
             Result.success(response)
         } catch (e: Exception) {

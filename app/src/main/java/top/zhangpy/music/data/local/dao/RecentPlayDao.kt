@@ -54,6 +54,18 @@ interface RecentPlayDao {
     suspend fun insertOrUpdate(entity: RecentPlayEntity)
 
     /**
+     * Insert a new play record, or update playedAt while preserving existing playDuration.
+     * Used when a song starts playing — avoids overwriting a valid duration with 0,
+     * which would remove it from the >= 10s filtered queries.
+     */
+    @Query("""
+        INSERT OR REPLACE INTO recent_play (mid, title, artist, playedAt, playDuration) 
+        VALUES (:mid, :title, :artist, :playedAt, 
+            COALESCE((SELECT playDuration FROM recent_play WHERE mid = :mid), 0))
+    """)
+    suspend fun insertOrUpdateKeepDuration(mid: Int, title: String, artist: String, playedAt: Long)
+
+    /**
      * Update play duration for a specific song.
      * Called when song transitions to update the accumulated play time.
      */

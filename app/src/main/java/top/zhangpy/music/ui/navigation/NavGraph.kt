@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -221,23 +222,37 @@ fun MusicNavGraph(
                 )
             }
             
-            // Recommendation Floating Window (always rendered, controls own visibility)
+            // Recommendation Floating Window
             val recommendationViewModel: RecommendationViewModel = hiltViewModel()
             val isHeartbeatMode by playerViewModel.isHeartbeatMode.collectAsState()
+            val currentRecommendation by recommendationViewModel.recommendation.collectAsState()
+            val currentMusic by playerViewModel.currentMusic.collectAsState()
             
-            // Trigger recommendation fetch when playing and not in heartbeat mode
-            if (currentMusic != null && isPlaying && !isHeartbeatMode) {
-                // Only fetch once when criteria is met (can be enhanced with timer logic)
-                recommendationViewModel.show()
-                recommendationViewModel.fetchRecommendation()
+            // Sync current playing song mid to RecommendationViewModel —
+            // ensures recommendation request includes the song being listened to
+            LaunchedEffect(currentMusic) {
+                recommendationViewModel.setCurrentPlayingMid(currentMusic?.mid)
+            }
+            
+            // Bridge: when RecommendationVM gets new recommendation during heartbeat mode,
+            // write it to PlayerVM's pre-fetch buffer for auto-play on song end
+            LaunchedEffect(currentRecommendation, isHeartbeatMode) {
+                if (isHeartbeatMode && currentRecommendation != null) {
+                    playerViewModel.setNextHeartbeatSong(currentRecommendation!!.song)
+                }
             }
             
             RecommendationFloatingWindow(
+                isHeartbeatMode = isHeartbeatMode,
                 onSongClick = { music ->
                     playerViewModel.insertAndPlay(music)
                 },
-                onHeartbeatMode = {
-                    playerViewModel.toggleHeartbeatMode()
+                onHeartbeatStart = { music ->
+                    // Start heartbeat: play current recommendation immediately
+                    playerViewModel.startHeartbeatWithSong(music)
+                },
+                onHeartbeatStop = {
+                    playerViewModel.disableHeartbeatMode()
                 },
                 viewModel = recommendationViewModel
             )
