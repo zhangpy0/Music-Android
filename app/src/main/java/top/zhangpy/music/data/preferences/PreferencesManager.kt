@@ -32,6 +32,8 @@ class PreferencesManager @Inject constructor(
         private val KEY_NICKNAME = stringPreferencesKey("nickname")
         private val KEY_PLAY_MODE = stringPreferencesKey("play_mode")
         private val KEY_BASE_URL = stringPreferencesKey("base_url")
+        private val KEY_USERNAME = stringPreferencesKey("username")
+        private val KEY_PASSWORD = stringPreferencesKey("password")
     }
     
     // Play Mode Flow
@@ -91,13 +93,30 @@ class PreferencesManager @Inject constructor(
     }
     
     // Clear auth data (logout)
-    suspend fun clearAuthData() {
+    suspend fun clearAuthData(clearCredentials: Boolean = true) {
         context.dataStore.edit { preferences ->
             preferences.remove(KEY_TOKEN)
             preferences.remove(KEY_USER_ID)
             preferences.remove(KEY_USER_ROLE)
             preferences.remove(KEY_NICKNAME)
+            if (clearCredentials) {
+                preferences.remove(KEY_USERNAME)
+                preferences.remove(KEY_PASSWORD)
+            }
         }
+    }
+
+    // Save Credentials
+    suspend fun saveCredentials(username: String, password: String) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_USERNAME] = username
+            preferences[KEY_PASSWORD] = password
+        }
+    }
+
+    // Get Credentials
+    val credentialsFlow: Flow<Pair<String?, String?>> = context.dataStore.data.map { preferences ->
+        Pair(preferences[KEY_USERNAME], preferences[KEY_PASSWORD])
     }
 
     // Base URL Flow

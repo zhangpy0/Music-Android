@@ -6,7 +6,10 @@ import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.FileProvider
@@ -80,8 +83,8 @@ fun rememberImagePickerWithCrop(
     isCircleOverlay: Boolean = false,
     onResult: (ImageCropperResult) -> Unit
 ): ImagePickerWithCropLauncher {
-    var pendingSourceUri: Uri? = null
-    var pendingDestinationUri: Uri? = null
+    var pendingSourceUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingDestinationUri by remember { mutableStateOf<Uri?>(null) }
 
     // Crop result launcher
     val cropLauncher = rememberLauncherForActivityResult(
@@ -103,7 +106,7 @@ fun rememberImagePickerWithCrop(
             pendingSourceUri = uri
             pendingDestinationUri = ImagePickerUtils.createTempImageUri(context)
 
-            val cropIntent = UCrop.of(uri, pendingDestinationUri)
+            val cropIntent = UCrop.of(uri, pendingDestinationUri!!)
                 .withOptions(ImagePickerUtils.buildCropOptions(isCircleOverlay))
                 .getIntent(context)
 

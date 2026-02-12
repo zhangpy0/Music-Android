@@ -37,15 +37,32 @@ import top.zhangpy.music.ui.profile.ProfileScreen
 import top.zhangpy.music.ui.search.SearchScreen
 import top.zhangpy.music.ui.recommendation.RecommendationFloatingWindow
 import top.zhangpy.music.ui.recommendation.RecommendationViewModel
+import top.zhangpy.music.ui.auth.SplashScreen
 
 @Composable
 fun MusicNavGraph(
     navController: NavHostController,
-    startDestination: String,
-    playerViewModel: PlayerViewModel = hiltViewModel()
+    startDestination: String = Screen.Splash.route,
+    playerViewModel: PlayerViewModel = hiltViewModel(),
+    isLoggedIn: Boolean = false
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+
+    // Global logout listener
+    LaunchedEffect(isLoggedIn) {
+        if (!isLoggedIn) {
+            // Check if we are already in Login or Splash or Register to avoid loop/unnecessary nav
+            // But if we are in Home and token expires, we must go to Login
+            val current = navController.currentDestination?.route
+            if (current != Screen.Login.route && current != Screen.Register.route && current != Screen.Splash.route) {
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
     
     // Screens that should show bottom navigation
     val showBottomNav = currentRoute in listOf(
@@ -65,7 +82,7 @@ fun MusicNavGraph(
     
     var showQueueDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
-
+    
     val addToQueue: (Music) -> Unit = { music ->
         if (playerViewModel.addToQueue(music)) {
             Toast.makeText(context, "已添加到播放队列", Toast.LENGTH_SHORT).show()
@@ -103,6 +120,22 @@ fun MusicNavGraph(
                 startDestination = startDestination,
                 modifier = Modifier.padding(bottom = miniPlayerHeight)
             ) {
+                // Splash Screen
+                composable(Screen.Splash.route) {
+                    SplashScreen(
+                        onNavigateToHome = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Splash.route) { inclusive = true }
+                            }
+                        },
+                        onNavigateToLogin = {
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(Screen.Splash.route) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+
                 // Auth screens
                 composable(Screen.Login.route) {
                     LoginScreen(

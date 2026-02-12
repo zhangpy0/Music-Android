@@ -7,6 +7,7 @@ sealed class Screen(val route: String) {
     // Auth
     data object Login : Screen("login")
     data object Register : Screen("register")
+    data object Splash : Screen("splash")
     
     // Main
     data object Home : Screen("home")

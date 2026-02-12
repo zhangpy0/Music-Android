@@ -88,23 +88,13 @@ fun ProfileScreen(
                             .clickable { imagePicker.launch() },
                         contentAlignment = Alignment.Center
                     ) {
-                        var isAvatarLoaded by remember { mutableStateOf(false) }
-
-                        // Reset avatar loaded state when user changes
-                        LaunchedEffect(uiState.user?.avatarUrl) {
-                            isAvatarLoaded = false
-                        }
-
                         AsyncImage(
                             model = uiState.user?.avatarUrl?.let { uiState.baseUrl + it },
                             contentDescription = "Avatar",
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentScale = ContentScale.Crop,
-                            onSuccess = { isAvatarLoaded = true },
-                            onError = { isAvatarLoaded = false },
-                            onLoading = { }
+                            contentScale = ContentScale.Crop
                         )
                         
                         // Upload overlay when uploading
@@ -120,8 +110,8 @@ fun ProfileScreen(
                                     strokeWidth = 2.dp
                                 )
                             }
-                        } else if (!isAvatarLoaded) {
-                            // Camera icon overlay only when no avatar
+                        } else if (uiState.user?.avatarUrl.isNullOrBlank()) {
+                            // Camera icon overlay only when no avatar URL set
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()

@@ -12,6 +12,7 @@ import top.zhangpy.music.data.preferences.PreferencesManager
 import top.zhangpy.music.ui.navigation.MusicNavGraph
 import top.zhangpy.music.ui.navigation.Screen
 import top.zhangpy.music.ui.theme.MusicTheme
+import top.zhangpy.music.util.PermissionManager
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -23,9 +24,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // todo 通知权限
+        
         setContent {
             MusicTheme {
+                // Request notification permission for Android 13+
+                PermissionManager.RequestNotificationPermission { isGranted ->
+                    // Handle permission result if needed, e.g. show a rationale or toast
+                }
+                
                 val navController = rememberNavController()
                 val isLoggedIn by preferencesManager.isLoggedInFlow.collectAsState(initial = false)
                 
@@ -37,7 +43,8 @@ class MainActivity : ComponentActivity() {
 
                 MusicNavGraph(
                     navController = navController,
-                    startDestination = startDestination
+                    startDestination = startDestination,
+                    isLoggedIn = isLoggedIn
                 )
             }
         }

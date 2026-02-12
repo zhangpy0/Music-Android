@@ -48,6 +48,9 @@ class UserRepository @Inject constructor(
                     role = loginResponse.role,
                     nickname = loginResponse.nickname
                 )
+                // Save credentials for auto-login
+                preferencesManager.saveCredentials(username, password)
+                
                 // Convert LoginResponse to User
                 Result.success(loginResponse.toUser())
             } else {
@@ -56,6 +59,17 @@ class UserRepository @Inject constructor(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * Auto login using saved credentials
+     */
+    suspend fun autoLogin(): Result<User> {
+        val (username, password) = preferencesManager.credentialsFlow.first()
+        if (username.isNullOrBlank() || password.isNullOrBlank()) {
+            return Result.failure(Exception("No saved credentials"))
+        }
+        return login(username, password)
     }
     
     /**

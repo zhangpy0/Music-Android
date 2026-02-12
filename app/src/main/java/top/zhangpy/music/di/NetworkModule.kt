@@ -9,6 +9,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import top.zhangpy.music.data.api.*
+import top.zhangpy.music.data.api.TokenExpiryInterceptor
 import top.zhangpy.music.util.Constants
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
@@ -30,11 +31,13 @@ object NetworkModule {
     fun provideOkHttpClient(
         loggingInterceptor: HttpLoggingInterceptor,
         authInterceptor: AuthInterceptor,
+        tokenExpiryInterceptor: TokenExpiryInterceptor,
         baseUrlInterceptor: BaseUrlInterceptor
     ): OkHttpClient {
         return OkHttpClient.Builder()
             .addInterceptor(baseUrlInterceptor)
             .addInterceptor(authInterceptor)
+            .addInterceptor(tokenExpiryInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
