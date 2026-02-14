@@ -119,8 +119,14 @@ class UserRepository @Inject constructor(
      * @return URL of the uploaded avatar on success
      */
     suspend fun uploadAvatar(avatarUri: Uri): Result<String> {
+        var tempFile: File? = null
         return try {
-            val filePart = uriToMultipartPart(avatarUri, "file")
+            val filePart = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                tempFile = createTempFileFromUri(avatarUri)
+                val requestBody = tempFile!!.asRequestBody("image/jpeg".toMediaType())
+                MultipartBody.Part.createFormData("file", tempFile!!.name, requestBody)
+            }
+
             val response = userApi.uploadAvatar(filePart)
             if (response.isSuccess() && response.data != null) {
                 Result.success(response.data)
@@ -129,6 +135,13 @@ class UserRepository @Inject constructor(
             }
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            // Clean up the temporary file
+            try {
+                tempFile?.delete()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
@@ -154,9 +167,9 @@ class UserRepository @Inject constructor(
     }
     
     /**
-     * Convert Uri to MultipartBody.Part for file upload
+     * Create a temporary file from Uri
      */
-    private fun uriToMultipartPart(uri: Uri, partName: String): MultipartBody.Part {
+    private fun createTempFileFromUri(uri: Uri): File {
         val inputStream = context.contentResolver.openInputStream(uri)
             ?: throw Exception("Cannot open image file")
         
@@ -165,9 +178,7 @@ class UserRepository @Inject constructor(
             inputStream.copyTo(outputStream)
         }
         inputStream.close()
-        
-        val requestBody = tempFile.asRequestBody("image/jpeg".toMediaType())
-        return MultipartBody.Part.createFormData(partName, tempFile.name, requestBody)
+        return tempFile
     }
     
     /**

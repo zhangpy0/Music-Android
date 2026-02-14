@@ -1,3 +1,20 @@
 <resources>
     <string name="app_name">Music</string>
+    
+    <!-- Profile Screen -->
+    <string name="profile_title">我的</string>
+    <string name="default_username">用户</string>
+    <string name="admin_label">管理员</string>
+    <string name="server_settings">服务器设置</string>
+    <string name="logout">退出登录</string>
+    <string name="logout_confirmation_title">退出登录</string>
+    <string name="logout_confirmation_message">确定要退出登录吗？</string>
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+    <string name="server_url_hint">请输入服务器地址 (以 http:// 或 https:// 开头，以 / 结尾)</string>
+    <string name="server_url_label">Base URL</string>
+    <string name="save">保存</string>
+    <string name="edit_nickname_title">修改昵称</string>
+    <string name="new_nickname_label">新昵称</string>
+    <string name="change_avatar_desc">Change Avatar</string>
 </resources>

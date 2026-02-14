@@ -59,19 +59,23 @@ class AdminRepository @Inject constructor(
         coverUri: Uri?,
         lyricUri: Uri?
     ): Flow<Result<Music>> = flow {
+        var audioFile: File? = null
+        var coverFile: File? = null
+        var lyricFile: File? = null
+
         try {
-            val file = FileUtils.getFileFromUri(context, fileUri)
-            if (file == null) {
+            audioFile = FileUtils.getFileFromUri(context, fileUri)
+            if (audioFile == null) {
                 emit(Result.failure(Exception("Cannot read audio file")))
                 return@flow
             }
             
-            val requestFile = file.asRequestBody("audio/*".toMediaTypeOrNull())
-            val filePart = MultipartBody.Part.createFormData("file", file.name, requestFile)
+            val requestFile = audioFile.asRequestBody("audio/*".toMediaTypeOrNull())
+            val filePart = MultipartBody.Part.createFormData("file", audioFile.name, requestFile)
 
             var coverPart: MultipartBody.Part? = null
             if (coverUri != null) {
-                val coverFile = FileUtils.getFileFromUri(context, coverUri)
+                coverFile = FileUtils.getFileFromUri(context, coverUri)
                 if (coverFile != null) {
                     val requestCover = coverFile.asRequestBody("image/*".toMediaTypeOrNull())
                     coverPart = MultipartBody.Part.createFormData("cover", coverFile.name, requestCover)
@@ -80,7 +84,7 @@ class AdminRepository @Inject constructor(
 
             var lyricPart: MultipartBody.Part? = null
             if (lyricUri != null) {
-                val lyricFile = FileUtils.getFileFromUri(context, lyricUri)
+                lyricFile = FileUtils.getFileFromUri(context, lyricUri)
                 if (lyricFile != null) {
                     val requestLyric = lyricFile.asRequestBody("text/plain".toMediaTypeOrNull())
                     lyricPart = MultipartBody.Part.createFormData("lyric", lyricFile.name, requestLyric)
@@ -96,6 +100,14 @@ class AdminRepository @Inject constructor(
             }
         } catch (e: Exception) {
             emit(Result.failure(e))
+        } finally {
+            try {
+                audioFile?.delete()
+                coverFile?.delete()
+                lyricFile?.delete()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }.flowOn(Dispatchers.IO)
 }

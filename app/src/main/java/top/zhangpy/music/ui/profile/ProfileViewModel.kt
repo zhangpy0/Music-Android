@@ -121,5 +121,7 @@ class ProfileViewModel @Inject constructor(
             )
         }
     }
+
+    fun validateBaseUrl(url: String) = top.zhangpy.music.util.InputValidator.validateBaseUrl(url)
 }
 

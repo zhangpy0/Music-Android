@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
@@ -29,6 +30,7 @@ import top.zhangpy.music.util.InputConstraints
 import top.zhangpy.music.util.InputValidator
 import top.zhangpy.music.util.limitLength
 import top.zhangpy.music.util.rememberImagePickerWithCrop
+import top.zhangpy.music.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +67,7 @@ fun ProfileScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("我的") }
+                title = { Text(stringResource(R.string.profile_title)) }
             )
         }
     ) { paddingValues ->
@@ -136,7 +138,7 @@ fun ProfileScreen(
 
                     Column {
                         Text(
-                            text = uiState.user?.nickname ?: "用户",
+                            text = uiState.user?.nickname ?: stringResource(R.string.default_username),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.pointerInput(Unit) {
                                 detectTapGestures(
@@ -156,7 +158,7 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             AssistChip(
                                 onClick = onNavigateToAdmin,
-                                label = { Text("管理员") },
+                                label = { Text(stringResource(R.string.admin_label)) },
                                 leadingIcon = {
                                     Icon(
                                         Icons.Default.AdminPanelSettings,
@@ -173,7 +175,7 @@ fun ProfileScreen(
 
                 // Menu items
                 ListItem(
-                    headlineContent = { Text("服务器设置") },
+                    headlineContent = { Text(stringResource(R.string.server_settings)) },
                     leadingContent = {
                         Icon(Icons.Default.Settings, contentDescription = null)
                     },
@@ -192,7 +194,7 @@ fun ProfileScreen(
                 ListItem(
                     headlineContent = {
                         Text(
-                            "退出登录",
+                            stringResource(R.string.logout),
                             color = MaterialTheme.colorScheme.error
                         )
                     },
@@ -219,7 +221,7 @@ fun ProfileScreen(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("退出登录")
+                    Text(stringResource(R.string.logout))
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -231,8 +233,8 @@ fun ProfileScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text("退出登录") },
-            text = { Text("确定要退出登录吗？") },
+            title = { Text(stringResource(R.string.logout_confirmation_title)) },
+            text = { Text(stringResource(R.string.logout_confirmation_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -240,12 +242,12 @@ fun ProfileScreen(
                         showLogoutDialog = false
                     }
                 ) {
-                    Text("确定")
+                    Text(stringResource(R.string.confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -255,22 +257,22 @@ fun ProfileScreen(
     if (showBaseUrlDialog) {
         AlertDialog(
             onDismissRequest = { showBaseUrlDialog = false },
-            title = { Text("服务器设置") },
+            title = { Text(stringResource(R.string.server_settings)) },
             text = {
                 Column {
                     Text(
-                        text = "请输入服务器地址 (以 http:// 或 https:// 开头，以 / 结尾)",
+                        text = stringResource(R.string.server_url_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     val baseUrlValidation = remember(tempBaseUrl) {
-                        if (tempBaseUrl.isBlank()) null else InputValidator.validateBaseUrl(tempBaseUrl)
+                        if (tempBaseUrl.isBlank()) null else viewModel.validateBaseUrl(tempBaseUrl)
                     }
                     OutlinedTextField(
                         value = tempBaseUrl,
                         onValueChange = { tempBaseUrl = it.limitLength(InputConstraints.BASE_URL_MAX_LENGTH) },
-                        label = { Text("Base URL") },
+                        label = { Text(stringResource(R.string.server_url_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         isError = baseUrlValidation?.isValid == false,
@@ -282,7 +284,7 @@ fun ProfileScreen(
             },
             confirmButton = {
                 val isValidUrl = remember(tempBaseUrl) {
-                    InputValidator.validateBaseUrl(tempBaseUrl).isValid
+                    viewModel.validateBaseUrl(tempBaseUrl).isValid
                 }
                 TextButton(
                     onClick = {
@@ -291,12 +293,12 @@ fun ProfileScreen(
                     },
                     enabled = isValidUrl
                 ) {
-                    Text("保存")
+                    Text(stringResource(R.string.save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showBaseUrlDialog = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -307,12 +309,12 @@ fun ProfileScreen(
         var tempNickname by remember { mutableStateOf(uiState.user?.nickname ?: "") }
         AlertDialog(
             onDismissRequest = { showEditNicknameDialog = false },
-            title = { Text("修改昵称") },
+            title = { Text(stringResource(R.string.edit_nickname_title)) },
             text = {
                 OutlinedTextField(
                     value = tempNickname,
                     onValueChange = { tempNickname = it.limitLength(20) },
-                    label = { Text("新昵称") },
+                    label = { Text(stringResource(R.string.new_nickname_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -327,12 +329,12 @@ fun ProfileScreen(
                     },
                     enabled = tempNickname.isNotBlank()
                 ) {
-                    Text("保存")
+                    Text(stringResource(R.string.save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditNicknameDialog = false }) {
-                    Text("取消")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )

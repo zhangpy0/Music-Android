@@ -36,4 +36,17 @@ object FileUtils {
         }
         return file
     }
+
+    fun deleteFile(file: File?): Boolean {
+        return try {
+            if (file != null && file.exists()) {
+                file.delete()
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
 }
