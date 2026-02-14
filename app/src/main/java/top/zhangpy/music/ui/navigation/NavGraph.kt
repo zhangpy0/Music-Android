@@ -38,6 +38,7 @@ import top.zhangpy.music.ui.search.SearchScreen
 import top.zhangpy.music.ui.recommendation.RecommendationFloatingWindow
 import top.zhangpy.music.ui.recommendation.RecommendationViewModel
 import top.zhangpy.music.ui.auth.SplashScreen
+import top.zhangpy.music.ui.admin.AdminScreen
 
 @Composable
 fun MusicNavGraph(
@@ -196,6 +197,9 @@ fun MusicNavGraph(
                             navController.navigate(Screen.Login.route) {
                                 popUpTo(0) { inclusive = true }
                             }
+                        },
+                        onNavigateToAdmin = {
+                            navController.navigate(Screen.Admin.route)
                         }
                     )
                 }
@@ -224,6 +228,12 @@ fun MusicNavGraph(
                 composable(Screen.Player.route) {
                     PlayerScreen(
                         viewModel = playerViewModel,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                
+                composable(Screen.Admin.route) {
+                    AdminScreen(
                         onBackClick = { navController.popBackStack() }
                     )
                 }

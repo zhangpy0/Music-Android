@@ -22,6 +22,6 @@ sealed class Screen(val route: String) {
     
     data object Player : Screen("player")
     
-    // Admin (optional)
-    data object AdminUpload : Screen("admin/upload")
+    // Admin
+    data object Admin : Screen("admin")
 }

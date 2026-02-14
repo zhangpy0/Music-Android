@@ -34,6 +34,7 @@ import top.zhangpy.music.util.rememberImagePickerWithCrop
 @Composable
 fun ProfileScreen(
     onLogout: () -> Unit,
+    onNavigateToAdmin: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -154,7 +155,7 @@ fun ProfileScreen(
                         if (uiState.user?.isAdmin() == true) {
                             Spacer(modifier = Modifier.height(4.dp))
                             AssistChip(
-                                onClick = { },
+                                onClick = onNavigateToAdmin,
                                 label = { Text("管理员") },
                                 leadingIcon = {
                                     Icon(
