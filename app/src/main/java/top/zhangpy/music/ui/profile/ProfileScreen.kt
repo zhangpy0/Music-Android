@@ -2,6 +2,7 @@ package top.zhangpy.music.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,7 @@ fun ProfileScreen(
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showBaseUrlDialog by remember { mutableStateOf(false) }
+    var showEditNicknameDialog by remember { mutableStateOf(false) }
     var tempBaseUrl by remember { mutableStateOf("") }
     
     // Image picker with circle overlay for avatar
@@ -133,7 +136,14 @@ fun ProfileScreen(
                     Column {
                         Text(
                             text = uiState.user?.nickname ?: "用户",
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.pointerInput(Unit) {
+                                detectTapGestures(
+                                    onLongPress = {
+                                        showEditNicknameDialog = true
+                                    }
+                                )
+                            }
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -285,6 +295,42 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showBaseUrlDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    // Edit Nickname Dialog
+    if (showEditNicknameDialog) {
+        var tempNickname by remember { mutableStateOf(uiState.user?.nickname ?: "") }
+        AlertDialog(
+            onDismissRequest = { showEditNicknameDialog = false },
+            title = { Text("修改昵称") },
+            text = {
+                OutlinedTextField(
+                    value = tempNickname,
+                    onValueChange = { tempNickname = it.limitLength(20) },
+                    label = { Text("新昵称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (tempNickname.isNotBlank()) {
+                            viewModel.updateNickname(tempNickname)
+                            showEditNicknameDialog = false
+                        }
+                    },
+                    enabled = tempNickname.isNotBlank()
+                ) {
+                    Text("保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditNicknameDialog = false }) {
                     Text("取消")
                 }
             }

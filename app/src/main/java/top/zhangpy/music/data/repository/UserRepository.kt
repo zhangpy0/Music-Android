@@ -131,6 +131,27 @@ class UserRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    /**
+     * Update user nickname
+     */
+    suspend fun updateNickname(nickname: String): Result<String> {
+        return try {
+            val uid = preferencesManager.userIdFlow.first()
+                ?: return Result.failure(Exception("Not logged in"))
+
+            val response = userApi.updateProfile(uid, nickname = nickname)
+            if (response.isSuccess()) {
+                // Update local cache
+                preferencesManager.updateUserInfo(nickname = nickname, role = null)
+                Result.success("Nickname updated")
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
     
     /**
      * Convert Uri to MultipartBody.Part for file upload

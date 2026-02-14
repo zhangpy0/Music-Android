@@ -102,5 +102,24 @@ class ProfileViewModel @Inject constructor(
             preferencesManager.saveBaseUrl(url)
         }
     }
+
+    fun updateNickname(nickname: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            val result = userRepository.updateNickname(nickname)
+            result.fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                    loadProfile() // Refresh UI
+                },
+                onFailure = { exception ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = exception.message
+                    )
+                }
+            )
+        }
+    }
 }
 
