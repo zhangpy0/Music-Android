@@ -127,6 +127,7 @@ class PlaylistViewModel @Inject constructor(
             val result = playlistRepository.addSongToPlaylist(pid, mid)
             result.fold(
                 onSuccess = {
+                    loadPlaylists() // Refresh list to update song count in UI
                     onResult(true, "已添加到歌单")
                 },
                 onFailure = { exception ->
