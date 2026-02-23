@@ -12,6 +12,8 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dagger.hilt.android.AndroidEntryPoint
@@ -29,6 +31,9 @@ class MusicPlayerService : MediaSessionService() {
     @Inject
     lateinit var okHttpClient: OkHttpClient
 
+    @Inject
+    lateinit var simpleCache: Cache
+
     private var mediaSession: MediaSession? = null
     private var player: Player? = null
 
@@ -42,10 +47,15 @@ class MusicPlayerService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
         
-        // Create Data Source Factory using the injected OkHttpClient
-        val dataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+        // Create Data Source Factory using the injected OkHttpClient and Cache
+        val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient)
+        val cacheDataSourceFactory = CacheDataSource.Factory()
+            .setCache(simpleCache)
+            .setUpstreamDataSourceFactory(okHttpDataSourceFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
         val mediaSourceFactory = DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(dataSourceFactory)
+            .setDataSourceFactory(cacheDataSourceFactory)
 
         val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
